@@ -19,7 +19,12 @@ if arguments.isEmpty {
 
 enum CLI {
     static func run(_ args: [String]) async -> Int32 {
-        let config = Config.load()
+        var config = Config.load()
+        // A config written before `sprite login` has no org: take it from the sprite CLI.
+        if config.org.isEmpty, let org = Config.defaultOrg(), !org.isEmpty {
+            config.org = org
+            config.save()
+        }
         let engine = HandoverEngine(config: config)
         func value(_ flag: String) -> String? {
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
@@ -38,6 +43,10 @@ enum CLI {
             return 0
 
         case "setup":
+            guard !config.org.isEmpty else {
+                print("No Sprites org yet. Log in with the sprite CLI first (sprite login), then run setup again.")
+                return 1
+            }
             do {
                 try await SpriteRemote.ensureKey()
                 if await engine.remote.keyAuthorized() {
@@ -161,6 +170,8 @@ enum CLI {
             let activity = value("--activity")
             return await MainActor.run {
                 let app = AppState(startMonitoring: !demo)
+                // The menu itself, not the first-run setup pane (in memory only).
+                app.config.onboarded = true
                 if demo {
                     app.config.spriteName = "unhinged-fly-m2"
                     app.config.org = "personal"
@@ -239,6 +250,60 @@ enum CLI {
                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
                 ) else { return 1 }
+                rep.size = size
+                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }
+                FileManager.default.createFile(atPath: out, contents: png)
+                print("wrote \(out)")
+                return 0
+            }
+
+        case "render-setup":
+            // The setup window, drawn offscreen to a PNG, for docs and checks:
+            //   Unhinged render-setup OUT.png [--state fresh|connecting|ready] [--by-hand] [--light]
+            guard let out = CommandLine.arguments.dropFirst(2).first(where: { !$0.hasPrefix("--") }) else {
+                print("usage: Unhinged render-setup OUT.png [--state fresh|connecting|ready] [--by-hand] [--light]"); return 64
+            }
+            let light = CommandLine.arguments.contains("--light")
+            let byHand = CommandLine.arguments.contains("--by-hand")
+            let state = value("--state") ?? "connecting"
+            // In memory only: nothing here may save over the real config.
+            return await MainActor.run {
+                let app = AppState(startMonitoring: false)
+                app.claudeInstalled = true
+                switch state {
+                case "fresh":
+                    app.hasClaudeLogin = false; app.config.org = ""; app.keyApproved = nil
+                    app.hasGitHubToken = false; app.notificationsAllowed = false
+                case "ready":
+                    app.hasClaudeLogin = true; app.keyApproved = true; app.spriteStatus = .warm
+                    app.hasGitHubToken = true; app.notificationsAllowed = true; app.openAtLogin = true
+                    if app.config.org.isEmpty { app.config.org = "your-org" }
+                default:
+                    app.hasClaudeLogin = true; app.keyApproved = false; app.deviceCode = "KQ7F-2LMX"
+                    app.hasGitHubToken = false; app.notificationsAllowed = false; app.openAtLogin = true
+                    if app.config.org.isEmpty { app.config.org = "your-org" }
+                }
+                app.angle = 112
+                app.config.onboarded = false
+                let view = SetupPane(app: app, byHand: byHand, live: false)
+                    .padding(14)
+                    .frame(width: 332)
+                    .background(light ? Color(white: 0.97) : Color(red: 0.16, green: 0.16, blue: 0.17))
+                    .environment(\.colorScheme, light ? .light : .dark)
+                _ = NSApplication.shared
+                let hosting = NSHostingView(rootView: view)
+                hosting.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+                let size = hosting.fittingSize
+                hosting.frame = NSRect(origin: .zero, size: size)
+                let win = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+                win.appearance = hosting.appearance
+                win.contentView = hosting
+                hosting.layoutSubtreeIfNeeded()
+                let w = Int(ceil(size.width)), h = Int(ceil(size.height))
+                guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w * 2, pixelsHigh: h * 2,
+                                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return 1 }
                 rep.size = size
                 hosting.cacheDisplay(in: hosting.bounds, to: rep)
                 guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }

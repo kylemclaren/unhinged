@@ -24,6 +24,15 @@ final class AppState: ObservableObject {
     /// Latest inline peek summaries fetched from the Sprite per handover id.
     @Published var peekSummaries: [String: String] = [:]
     @Published var peekingID: String?
+    // First-run setup (Setup.swift)
+    /// Whether the claude command is on this Mac's PATH.
+    @Published var claudeInstalled: Bool?
+    /// Whether gh has a token to send along, so the agent can push.
+    @Published var hasGitHubToken: Bool?
+    @Published var notificationsAllowed: Bool?
+    @Published var openAtLogin = false
+    /// The menu shows the setup pane (also shown on first run, until setup is finished).
+    @Published var showingSetup = false
 
     let sensor = LidAngleSensor()
     private let sleepWatcher = SleepWatcher()
@@ -79,11 +88,10 @@ final class AppState: ObservableObject {
         }
         sleepWatcher.start()
 
-        if Bundle.main.bundleIdentifier != nil {
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        }
         refreshSessions()
-        Task { await checkSprite() }
+        // First run: the menu opens on the setup pane (MenuView), which also asks for
+        // notifications, with a reason.
+        Task { await refreshSetup() }
     }
 
     private func wireEngine() {
@@ -305,7 +313,7 @@ final class AppState: ObservableObject {
 
     func checkSprite() async {
         guard !config.org.isEmpty else {
-            lastError = "Set your Sprites org in \(Paths.config)."
+            lastError = "Your Sprites account isn't set up yet. Open setup to finish."
             return
         }
         do {

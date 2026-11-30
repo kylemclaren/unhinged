@@ -62,6 +62,8 @@ struct Config: Codable, Equatable {
     var warmCopyInterval: TimeInterval = 300
     /// "Terminal" or "iTerm".
     var terminalApp: String = "Terminal"
+    /// Whether the first-run setup window has been finished (or dismissed for good).
+    var onboarded: Bool = false
 
     init(org: String, spriteName: String) {
         self.org = org
@@ -85,6 +87,7 @@ struct Config: Codable, Equatable {
         take(.keepWarmCopy, \.keepWarmCopy)
         take(.warmCopyInterval, \.warmCopyInterval)
         take(.terminalApp, \.terminalApp)
+        take(.onboarded, \.onboarded)
         self = d
     }
 

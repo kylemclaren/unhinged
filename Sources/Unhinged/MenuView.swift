@@ -53,6 +53,9 @@ struct MenuView: View {
                     withAnimation(.easeInOut(duration: 0.18)) { showingSettings = false }
                 }
                 .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else if app.showingSetup || !app.config.onboarded {
+                SetupPane(app: app)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
                 mainPane
                     .transition(.move(edge: .leading).combined(with: .opacity))
@@ -452,7 +455,7 @@ struct MenuView: View {
 
 private enum StageMode: Equatable {
     case needsAuth
-    case needsLogin
+    case needsSetup
     case transferring
     case inCloud(finished: Bool)
     case armed(triggered: Bool, warming: Bool)
@@ -467,8 +470,9 @@ private struct StageCard: View {
     @State private var copiedCode = false
 
     private var mode: StageMode {
-        if app.deviceCode != nil || app.keyApproved == false { return .needsAuth }
-        if app.hasClaudeLogin == false { return .needsLogin }
+        if app.deviceCode != nil { return .needsAuth }
+        // Anything required still missing: point at the setup window, not a dead end.
+        if app.config.org.isEmpty || app.keyApproved == false || app.hasClaudeLogin == false { return .needsSetup }
         if app.activity != nil { return .transferring }
         if !app.away.isEmpty {
             return .inCloud(finished: app.spriteStatus != .running)
@@ -487,8 +491,8 @@ private struct StageCard: View {
         switch mode {
         case .needsAuth:
             return app.deviceCode != nil ? "Approve this Mac" : "Connect to Sprites"
-        case .needsLogin:
-            return "Sign in to Claude Code"
+        case .needsSetup:
+            return "Finish setting up"
         case .transferring:
             return app.activity ?? "Working…"
         case .inCloud(let finished):
@@ -510,8 +514,8 @@ private struct StageCard: View {
             return app.deviceCode != nil
                 ? "Enter this code at sprites.dev/auth/device"
                 : "One-time approval to link your cloud Sprite"
-        case .needsLogin:
-            return "No Claude login found in Keychain to send along"
+        case .needsSetup:
+            return "\(app.setupRequiredCount) of 4 steps done before you can close the lid"
         case .transferring:
             return "Syncing workspace and conversation"
         case .inCloud(let finished):
@@ -663,6 +667,16 @@ private struct StageCard: View {
                 .padding(.top, 2)
             }
 
+        case .needsSetup:
+            StagePillButton(
+                title: "Open setup",
+                systemImage: "checklist",
+                gradient: [Color.accentColor, Color.accentColor.opacity(0.85)]
+            ) {
+                withAnimation(.easeInOut(duration: 0.18)) { app.openSetup() }
+            }
+            .padding(.top, 2)
+
         case .transferring:
             ProgressView()
                 .controlSize(.small)
@@ -732,7 +746,7 @@ private struct StageCard: View {
             }
             .padding(.top, 2)
 
-        case .needsLogin, .paused, .standby:
+        case .paused, .standby:
             EmptyView()
         }
     }
@@ -1607,7 +1621,7 @@ private struct SettingsPane: View {
                                     .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
-                                Text(app.config.org.isEmpty ? "No org configured" : "org: \(app.config.org)")
+                                Text(app.config.org.isEmpty ? "No org yet" : "org: \(app.config.org)")
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(.secondary)
                             }
@@ -1633,6 +1647,29 @@ private struct SettingsPane: View {
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(refreshing)
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 8)
+
+                        CardSeparator()
+
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Setup")
+                                    .font(.system(size: 12))
+                                Text("\(app.setupRequiredCount) of 4 required steps done")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Open setup") {
+                                withAnimation(.easeInOut(duration: 0.18)) {
+                                    onBack()
+                                    app.openSetup()
+                                }
+                            }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
                         }
                         .padding(.horizontal, 11)
                         .padding(.vertical, 8)
