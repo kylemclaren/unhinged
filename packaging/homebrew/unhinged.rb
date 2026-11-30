@@ -2,8 +2,8 @@
 # kylemclaren/homebrew-tap. After a release, set version and sha256 from the release
 # workflow's summary (or SHA256SUMS.txt) and commit it to the tap.
 cask "unhinged" do
-  version "0.1.0"
-  sha256 "adbaccf6fe551840e405357864bf8e22238a32b0b27525380353fa6ec0c761be"
+  version "0.1.1"
+  sha256 "81761c8ba6037487faa0fbd863b59ba9add6bd40d3ebbde23a2ed2c00b2f5c9a"
 
   url "https://github.com/kylemclaren/unhinged/releases/download/v#{version}/Unhinged-#{version}.dmg"
   name "Unhinged"
