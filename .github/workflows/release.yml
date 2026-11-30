@@ -18,8 +18,9 @@ permissions:
 jobs:
   release:
     name: Build, package and release
-    # macOS 26 and its Xcode, for actool to compile the layered icon (Resources/AppIcon.icon).
-    runs-on: macos-26
+    # Xcode 26 (latest-stable below) is installed on macos-15 too, and its actool compiles
+    # the layered icon (Resources/AppIcon.icon). macos-26 runners were too scarce to start.
+    runs-on: macos-15
     env:
       # All optional. Without them the workflow still publishes a DMG, signed ad hoc and not
       # notarised, which Gatekeeper refuses until the quarantine flag is cleared.
