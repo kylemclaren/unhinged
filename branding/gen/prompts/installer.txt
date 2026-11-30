@@ -1,0 +1,8 @@
+A design exploration board: four macOS disk-image installer windows in a 2x2 grid, each labelled above with a dark sans capital letter and a name (A Strata, B Letterpress, C Folio, D Wayfinding), on a light grey background. Each window has a standard macOS title bar with three traffic-light dots and the title "Shut it". Inside each: the "Shut it" app icon on the left, an arrow, and the blue macOS Applications folder on the right, with the caption "Drag Shut it to Applications."
+
+The app icon in all four is the same: a deep ink-navy rounded-square tile with two thick paper planes meeting at a narrow acute angle (a laptop almost closed, seen side-on) and a thin band of ochre, dusty rose and pale sky paper strata in the gap.
+
+A  Strata — torn layered paper bands in ochre, dusty rose and pale sky sweep across the top of the window.
+B  Letterpress — plain textured paper, the caption in a serif at top, a blind-embossed arrow.
+C  Folio — a left-hand panel with a fine engraved botanical-style line illustration of a closed book with a ribbon, in navy ink on cream.
+D  Wayfinding — a bold sans caption at top and one thick ink-navy arrow.

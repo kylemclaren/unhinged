@@ -1,0 +1,7 @@
+Deliverable: an icon size study, one sheet, landscape. A row of the same app icon redrawn at four levels of detail, left to right, each labelled beneath in small italic capitals:
+"512" — the full engraving: laptop side profile half closed, curved arrow, dashed ghost lid positions, cross-hatching, red stamp dot.
+"128" — simplified: bold outline, sparse hatching, arrow, red dot.
+"32" — reduced to a thick-line laptop profile with the lid at an angle and the red dot; no hatching.
+"16" — two thick strokes forming the open angle and the red dot at the hinge, nothing else.
+Each is shown large enough to compare, with its true pixel size shown as a tiny version beside it.
+Below the row: a macOS menu bar strip, once on a light bar and once on a dark bar, showing the 16 mark as a one-colour template glyph among ordinary status items. Caption under the strips: "FIG. 6 — THE MARK, AT REST".

@@ -1,0 +1,9 @@
+Redraw ONLY the engraved illustration from the attached reference as clean artwork for vector tracing.
+
+Subject: a laptop in side profile with its lid half closed (about 28 degrees), hinge at the right; a curved arrow above showing the lid travelling down; three dashed earlier positions of the lid fanning from the hinge; a short hatched ground shadow under the base.
+
+Strict technical requirements:
+- Pure solid black ink on a pure solid white background. Two tones only: no grey, no beige, no paper texture, no shading gradients, no colour, no red dot.
+- No rounded-square tile, no border, no frame, no drop shadow, no text, no numerals, no leader lines.
+- Nineteenth-century steel-engraving line quality: confident outlines with fine parallel hatching and cross-hatching for the shadow under the lid and on the base, in the style of a patent drawing.
+- Square image, the drawing centred with a clear white margin on every side, nothing cropped.

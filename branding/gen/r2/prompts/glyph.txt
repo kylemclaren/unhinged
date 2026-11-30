@@ -1,0 +1,8 @@
+Concept "Less-than" — typographic.
+The less-than sign < is a laptop seen side-on with its lid open; an underscore _ is the laptop shut.
+Visual language: a bold typographic system; monospaced type, big confident glyphs, printed like a modern type specimen; flat colour, no effects.
+Colours: electric ultramarine, off-white, ink black, one acid-lime accent.
+Icon: an ultramarine tile with one heavy off-white < glyph whose upper stroke is shown in three ghosted positions rotating down onto the lower stroke.
+Type: a characterful monospace.
+Text: wordmark "shut it" in lowercase monospace followed by a solid block cursor; a large three-step specimen reading "<  ∠  _"; tagline "Close the bracket."
+Application: a terminal window containing the single line "$ shut it".

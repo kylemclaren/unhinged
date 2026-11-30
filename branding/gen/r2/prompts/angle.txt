@@ -1,0 +1,7 @@
+Concept "45°" — technical drafting.
+Visual language: an engineering drawing on pale graph paper; hairline ink lines, a protractor arc with degree ticks, dimension arrows, small monospace annotations.
+Colours: drafting-paper off-white, blueprint ink blue, one signal vermilion, graphite grey.
+Icon: a blueprint-blue tile; a white hairline laptop in side profile with its lid at 45 degrees; the arc swept by the lid drawn as a dashed quarter circle with tick marks; the 45° position marked in vermilion.
+Type: a precise technical grotesque with a monospace for figures.
+Text: wordmark "Shut it"; annotation "45°"; tagline "Below 45°, it's handed over."
+Application: a macOS menu bar strip with the small angle glyph as a status item.

@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Unhinged icon preview</title>
+<style>
+  body { margin: 0; padding: 28px; background: #E9E4DA; font: 13px system-ui, sans-serif; color: #3A2A1E; }
+  .row { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; margin-bottom: 28px; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .dark { background: #24212C; padding: 20px; border-radius: 16px; color: #EEE; }
+  .bar { display: inline-flex; align-items: center; gap: 12px; height: 30px; padding: 0 14px; border-radius: 8px; }
+  .bar.l { background: #F3F0EA; color: #1D1D1F; } .bar.d { background: #1F1F24; color: #F5F5F7; }
+  .bar img, .bar svg { width: 20px; height: 20px; }
+</style>
+<div class="row">
+  <figure><img src="fig1.svg" width="420" height="420"><figcaption>traced vector, 420</figcaption></figure>
+  <figure><img src="../gen/r3/icon.png" width="420" height="420"><figcaption>generated reference</figcaption></figure>
+</div>
+<div class="row">
+  <figure><img src="fig1.svg" width="256" height="256"><figcaption>fine 256</figcaption></figure>
+  <figure><img src="fig1.svg" width="128" height="128"><figcaption>fine 128</figcaption></figure>
+  <figure><img src="fig1-bold.svg" width="128" height="128"><figcaption>bold 128</figcaption></figure>
+  <figure><img src="fig1-bold.svg" width="64" height="64"><figcaption>bold 64</figcaption></figure>
+  <figure><img src="fig1-bold.svg" width="32" height="32"><figcaption>bold 32</figcaption></figure>
+  <figure><img src="fig1-small.svg" width="32" height="32"><figcaption>small 32</figcaption></figure>
+  <figure><img src="fig1-small.svg" width="16" height="16"><figcaption>small 16</figcaption></figure>
+</div>
+<div class="row">
+  <div class="row dark" style="margin:0"><img src="fig1-bold.svg" width="96" height="96"><img src="fig1-small.svg" width="32" height="32"></div>
+  <span class="bar l" id="gl"></span><span class="bar d" id="gd"></span>
+</div>
+<script>
+  fetch("glyph.svg").then(r => r.text()).then(t => { for (const id of ["gl","gd"]) document.getElementById(id).innerHTML = t + "<span>Unhinged</span>"; });
+</script>

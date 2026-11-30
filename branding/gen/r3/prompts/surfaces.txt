@@ -1,0 +1,5 @@
+Deliverable: three real macOS surfaces for the app on one landscape sheet, each captioned beneath in italic small capitals.
+Left, "FIG. 7 — THE MENU": a macOS menu bar dropdown panel on ivory, headed "Shut it", listing two rows: "tty7 — continuing elsewhere" with a small red dot, and "reel-landing — at rest"; then two buttons "Hand over now" and "Bring back".
+Centre, "FIG. 8 — THE NOTICE": a macOS notification banner with the small engraved app icon, title "tty7 has departed" and body "Handed over in 7.1 s. See Fig. 2."
+Right, "FIG. 9 — INSTALLATION": a macOS installer window with three traffic-light dots and the title "Shut it", showing the engraved app icon, an engraved arrow with the numeral 1 on a leader line, and the standard blue Applications folder, with the line "Drag Shut it to Applications."
+The interface type is a clean modern sans for the controls, with the engraved italic serif used only for headings and captions.

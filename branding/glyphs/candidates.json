@@ -1,0 +1,95 @@
+{
+  "icons": [
+    "tabler:angle",
+    "ph:angle",
+    "lucide:angle",
+    "radix-icons:angle",
+    "hugeicons:angle",
+    "proicons:angle",
+    "mdi:angle-acute",
+    "system-uicons:angle",
+    "boxicons:angle",
+    "lucide:laptop",
+    "lucide:laptop-minimal",
+    "tabler:device-laptop",
+    "ph:laptop",
+    "ri:macbook-line",
+    "iconoir:laptop",
+    "solar:laptop-linear",
+    "proicons:laptop"
+  ],
+  "sets": {
+    "mdi": {
+      "set": "Material Design Icons",
+      "license": "Apache 2.0",
+      "spdx": "Apache-2.0",
+      "author": "Pictogrammers"
+    },
+    "solar": {
+      "set": "Solar",
+      "license": "CC BY 4.0",
+      "spdx": "CC-BY-4.0",
+      "author": "480 Design"
+    },
+    "tabler": {
+      "set": "Tabler Icons",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "Pawe\u0142 Kuna"
+    },
+    "boxicons": {
+      "set": "Boxicons",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "Boxicons"
+    },
+    "ri": {
+      "set": "Remix Icon",
+      "license": "Apache 2.0",
+      "spdx": "Apache-2.0",
+      "author": "Remix Design"
+    },
+    "iconoir": {
+      "set": "Iconoir",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "Luca Burgio"
+    },
+    "lucide": {
+      "set": "Lucide",
+      "license": "ISC",
+      "spdx": "ISC",
+      "author": "Lucide Contributors"
+    },
+    "proicons": {
+      "set": "ProIcons",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "ProCode"
+    },
+    "hugeicons": {
+      "set": "Huge Icons",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "Hugeicons"
+    },
+    "ph": {
+      "set": "Phosphor",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "Phosphor Icons"
+    },
+    "system-uicons": {
+      "set": "System UIcons",
+      "license": "Unlicense",
+      "spdx": "Unlicense",
+      "author": "Corey Ginnivan"
+    },
+    "radix-icons": {
+      "set": "Radix Icons",
+      "license": "MIT",
+      "spdx": "MIT",
+      "author": "WorkOS"
+    }
+  }
+}

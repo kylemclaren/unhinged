@@ -1,0 +1,51 @@
+# Unhinged
+
+Close your MacBook mid-task and Claude Code keeps working on a Sprite. Open it again and the work, and the same conversation, come back.
+
+Unhinged is a macOS menu bar app. It targets Sprites 2 only and uses nothing but SSH: the control plane at `ORG@sprites.dev` and the inside of the Sprite at `NAME--CLUSTER--ORG@sprites.dev`.
+
+## How it works
+
+| Step | What happens |
+|---|---|
+| Lid goes below 45° | The app reads the hinge angle from the lid sensor (Apple HID 0x8104). Without a sensor it starts at sleep: macOS waits up to 30 s for apps to acknowledge sleep. |
+| Before the lid moves | While a Claude session is busy, the app refreshes a copy of its project on the Sprite every 5 minutes (`keepWarmCopy`). macOS gives an app only about 25 s before sleep, and a first copy of a real repository takes longer than that. As the lid passes 75°, the app opens the SSH connection, which also wakes the Sprite. |
+| Stop Claude here | Each busy Claude Code CLI session (from `~/.claude/sessions/<pid>.json`) gets SIGTERM, so the conversation has one writer. |
+| Copy | Each command over SSH costs a couple of seconds in round trips, so the logins, `.git`, the files and the conversation all go at once. With a warm copy, a hand-over takes about 5 s. The copies are rsync over one shared SSH connection: `.git`, then tracked and untracked files. Files that `.gitignore` excludes, such as `.env`, stay on the Mac. The conversation `.jsonl` goes to the same `~/.claude/projects/…` folder on the Sprite. |
+| Your logins go too | Claude Code's login from the Keychain goes to `~/.claude/.credentials.json` on the Sprite. The `gh` token reaches the runner as `GH_TOKEN`, git uses it for github.com, and SSH remotes are rewritten to HTTPS. Your git name and email go too. Everything travels over SSH stdin, never on a command line. |
+| Same paths | The project goes to the same absolute path on the Sprite (`/Users/you/…`), because Claude Code finds a conversation by its working directory. |
+| Keep working | `~/.unhinged/runner.sh` snapshots the work on a `unhinged/<id>` branch, takes a keep-awake lease, and runs `claude --resume <id> -p "carry on"`. When Claude finishes, it commits and releases the lease, and the Sprite sleeps. |
+| Lid goes above 70° | Claude on the Sprite is stopped if it is still working. The branch comes back with `git fetch` and the conversation with rsync. |
+| Logins come back off | As soon as Claude on the Sprite stops, its login file and the token are deleted there. If Claude refreshed its login meanwhile, and the Mac still holds the one that went up, the refreshed one replaces it in the Keychain, so neither copy is stranded. |
+| Your edits win | If you did not touch the project meanwhile, Claude's changes are applied to your working folder, uncommitted. If you did, your edits stay and Claude's work waits on the `unhinged/<id>` branch. |
+| Pick up | The conversation reopens in Terminal with `claude --resume`, including everything Claude did while you were away. |
+
+## Setup
+
+1. Register your SSH key with Sprites (the `sprite` CLI login does this) and check `ssh ORG@sprites.dev sprite list` works.
+2. Build the app with `./scripts/bundle.sh` and open `build/Unhinged.app`.
+3. The first run makes one Sprite for this Mac, named `unhinged-<hostname>`. There is nothing to sign in to there: your Mac's Claude Code and GitHub logins go with each hand-over and come back off afterwards.
+
+Settings are in `~/.unhinged/config.json`, hand-overs in `~/.unhinged/handovers.json`, and the log in `~/.unhinged/unhinged.log`.
+
+## Command line
+
+The same binary drives the engine from a terminal, which is how the round trip is tested without a lid:
+
+```
+.build/debug/Unhinged status
+.build/debug/Unhinged setup
+.build/debug/Unhinged up --session <session-id>
+.build/debug/Unhinged peek
+.build/debug/Unhinged down --resume
+.build/debug/Unhinged lid
+```
+
+## Limits of this prototype
+
+- Projects must be git repositories.
+- Only Claude Code CLI sessions are handed over, not the desktop app or IDE sessions.
+- Claude on the Sprite runs with `permissionMode: bypassPermissions` (set in the config). The Sprite is an isolated VM, but it can reach the network.
+- The Sprite runs Linux, so Mac-only builds (Xcode) can be edited there but not built.
+- Commits Claude makes on the Sprite are unsigned: a signing key in an SSH agent (such as 1Password) can't be reached while the Mac sleeps.
+- One Sprite per Mac means two projects with the same path share the Sprite's copy.

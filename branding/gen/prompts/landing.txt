@@ -1,0 +1,7 @@
+A design exploration board: four landing-page hero layouts in a 2x2 grid, labelled A, B, C, D with a small dark sans capital at each cell's top-left, on a light warm-grey background. Each layout has a small top nav with the wordmark "Shut it" at left and a "Download for Mac" pill button at right, the serif headline "Shut it. Carry on." and one line of sans body copy: "Close your MacBook and your agent keeps working." plus one primary button reading "Download for Mac".
+
+Each uses a different cut-paper illustration and palette:
+A  Left: a large side-on closing laptop drawn as two thick paper planes with layered colour strata in the gap. Palette: ink navy, ochre, dusty rose, bone.
+B  The content sits on a stack of letterpress paper cards, with a small layered-paper seal stamp in the corner. Palette: oxblood, marigold, blush, cream.
+C  Full-width band at top: an abstract landscape of layered paper strata flowing out of a single horizontal slot. Palette: rust, sky blue, cream.
+D  Dark layout: aubergine ground, with a circular paper diorama at right of a desk and a closed laptop, light spilling from the seam. Palette: aubergine, apricot, muted lilac, bone.

@@ -1,0 +1,25 @@
+.build/
+build/
+.swiftpm/
+
+# Crops of a third-party product photo, used only as a proportion reference for the
+# image model (branding/gen/r5, r6). Not ours to redistribute.
+branding/gen/**/ref-*.png
+
+# Launch video: renders, frames and previews are rebuilt from the scripts and art
+# (scene.py, figure.py, art/make_*.py, audio/sfx.py), so only the sources are kept.
+branding/video/**/*.mp4
+branding/video/**/*.wav
+branding/video/**/*.log
+branding/video/**/*.tar
+branding/video/launch/frames*/
+branding/video/launch/prev/
+branding/video/launch/chk/
+branding/video/launch/board/
+branding/video/launch/audio/raw/
+branding/video/test01/
+branding/video/test02/
+.DS_Store
+
+# Release output (scripts/dmg.sh with OUT=dist/…)
+dist/

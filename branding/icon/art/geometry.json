@@ -1,0 +1,38 @@
+{
+  "fine": {
+    "size": 1254,
+    "bbox": [
+      168,
+      584,
+      1085,
+      1064
+    ],
+    "pivot": [
+      1030.9,
+      979.0
+    ],
+    "angle": 25.67,
+    "lid_length": 874.6,
+    "lid_thickness": 44.2,
+    "base_length": 917,
+    "base_top": 990
+  },
+  "bold": {
+    "size": 1254,
+    "bbox": [
+      137,
+      540,
+      1115,
+      1029
+    ],
+    "pivot": [
+      1051.7,
+      930.3
+    ],
+    "angle": 25.96,
+    "lid_length": 861.5,
+    "lid_thickness": 32.6,
+    "base_length": 913,
+    "base_top": 946
+  }
+}

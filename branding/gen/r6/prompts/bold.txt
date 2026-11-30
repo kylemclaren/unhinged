@@ -1,0 +1,1 @@
+Weight: BOLD. This version must stay legible at 64 pixels. Thick, even outlines; far fewer, thicker hatch lines, widely spaced. Simple and strong.

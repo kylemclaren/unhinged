@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shut it brand directions</title>
+<script type="module" src="https://ui-sdk.dev/web.js"></script>
+<link rel="stylesheet" href="https://ui-sdk.dev/web.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bagel+Fat+One&family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&family=Nunito:wght@400;700;800&family=Space+Mono:wght@400;700&family=Titan+One&display=swap">
+<style>
+@layer ui-sdk;
+
+/* Layout: a dock line-up of the four icons to compare, then one tab per direction with its full kit. */
+:root {
+  color-scheme: light;
+  --page: #F4EFE6;
+  --card: #FBF8F1;
+  --ink: #211C2B;
+  --mute: #675F73;
+  --rule: #DCD3C3;
+  --accent: #3A2552;
+  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* ui-sdk's own tokens, pointed at this page's palette */
+  --ui-background: var(--card);
+  --ui-foreground: var(--ink);
+  --ui-muted: #ECE5D8;
+  --ui-muted-foreground: var(--mute);
+  --ui-border: var(--rule);
+  --ui-input: #B9AF9E;
+  --ui-primary: var(--accent);
+  --ui-primary-foreground: #FFFFFF;
+  --ui-radius: 0.625rem;
+  --ui-font-size: 0.875rem;
+  --ui-font-sans: var(--sans);
+}
+
+/* Each direction carries its own palette and type. */
+[data-dir="press"] { --ground: #F3B62F; --deep: #3A2552; --paper: #FCF3DA; --on-ground: #3A2552; --display: "Bagel Fat One", "Arial Rounded MT Bold", system-ui, sans-serif; --text: "DM Sans", system-ui, sans-serif; --wm-size: 1; --wm-style: normal; }
+[data-dir="slate"] { --ground: #E4472B; --deep: #241A4F; --paper: #FFF3DB; --on-ground: #FFF3DB; --display: "Anton", "Arial Narrow", Impact, sans-serif; --text: "IBM Plex Mono", ui-monospace, Menlo, monospace; --wm-size: 1.08; --wm-style: normal; }
+[data-dir="case"]  { --ground: #2A50D8; --deep: #1B2A6B; --paper: #F3F1EA; --on-ground: #FFE7C2; --display: "Fraunces", Georgia, serif; --text: "Space Mono", ui-monospace, Menlo, monospace; --wm-size: 1; --wm-style: italic; }
+[data-dir="teeth"] { --ground: #6C4CE0; --deep: #2C1A6E; --paper: #F5F0FF; --on-ground: #FFFFFF; --display: "Titan One", "Arial Rounded MT Bold", system-ui, sans-serif; --text: "Nunito", system-ui, sans-serif; --wm-size: 0.96; --wm-style: normal; }
+
+body[data-active="press"] { --accent: #3A2552; }
+body[data-active="slate"] { --accent: #C7341F; }
+body[data-active="case"]  { --accent: #2A50D8; }
+body[data-active="teeth"] { --accent: #6C4CE0; }
+
+* { box-sizing: border-box; }
+body {
+  /* Set here, not on :root, so solid buttons follow the open direction's accent. */
+  --ui-primary: var(--accent);
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 48px 24px 96px; display: flex; flex-direction: column; gap: 40px; }
+
+header { display: flex; flex-direction: column; gap: 10px; max-width: 46rem; }
+header h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance; }
+header p { margin: 0; color: var(--mute); font-size: 1.05rem; max-width: 60ch; }
+
+.label { margin: 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--mute); }
+
+/* The line-up: all four on one desk */
+.lineup-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.desk { border-radius: 22px; padding: 36px 20px 28px; background: #E7DFCF; transition: background-color 200ms; }
+.desk[data-desk="dark"] { background: #24212C; }
+.dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 860px; margin: 0 auto; }
+.pick button {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: 100%; height: auto; padding: 14px 8px 12px;
+  border: 0; border-radius: 18px; background: transparent; color: var(--ink);
+  font: inherit; cursor: pointer; text-align: center;
+}
+.desk[data-desk="dark"] .pick button { color: #F3EEE6; }
+.pick button:hover { background: rgb(255 255 255 / 0.35); }
+.desk[data-desk="dark"] .pick button:hover { background: rgb(255 255 255 / 0.08); }
+.pick button[aria-current="true"] { background: rgb(255 255 255 / 0.6); }
+.desk[data-desk="dark"] .pick button[aria-current="true"] { background: rgb(255 255 255 / 0.14); }
+.pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick svg { width: min(128px, 100%); height: auto; aspect-ratio: 1; filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.25)); }
+.pick .n { font-weight: 600; font-size: 0.95rem; }
+.pick .t { font-size: 0.8rem; opacity: 0.72; }
+
+/* Tabs */
+[data-slot="tabs-list"] { flex-wrap: wrap; }
+[data-slot="tabs-tab"] { height: 2.75rem; font-size: 0.95rem; }
+[data-slot="tabs-tab"][data-selected] { color: var(--ink); border-bottom-color: var(--accent); }
+
+.stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; padding-top: 16px; }
+.plate {
+  border-radius: 24px; background: var(--paper); padding: 36px 28px 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 28px;
+}
+.plate .big { width: min(320px, 100%); height: auto; aspect-ratio: 1; filter: drop-shadow(0 22px 26px rgb(0 0 0 / 0.24)); }
+.sizes { display: flex; align-items: flex-end; justify-content: center; gap: 22px; flex-wrap: wrap; }
+.sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sizes figcaption { font-size: 0.72rem; color: var(--deep); opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+.spec { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.lockup { display: flex; align-items: center; gap: 14px; }
+.lockup svg { width: 60px; height: 60px; flex: none; }
+.wm { font-family: var(--display); font-style: var(--wm-style); font-size: calc(2.9rem * var(--wm-size)); line-height: 1; color: var(--deep); letter-spacing: -0.01em; }
+.band {
+  border-radius: 18px; background: var(--ground); color: var(--on-ground);
+  padding: 22px 24px; font-family: var(--display); font-style: var(--wm-style);
+  font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1.08; text-wrap: balance;
+}
+.idea { margin: 0; max-width: 62ch; color: var(--ink); }
+.block { display: flex; flex-direction: column; gap: 10px; }
+
+.swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.sw-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sw-item button {
+  display: block; width: 100%; height: 56px; padding: 0;
+  border: 1px solid rgb(0 0 0 / 0.1); border-radius: 12px; background: var(--c); cursor: help;
+}
+.sw-item button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sw-item .nm { font-size: 0.8rem; font-weight: 600; overflow-wrap: anywhere; }
+.sw-item .hx { font-size: 0.72rem; color: var(--mute); font-family: ui-monospace, Menlo, monospace; }
+
+.specimen { border: 1px solid var(--rule); border-radius: 16px; padding: 18px 20px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+.specimen .d { font-family: var(--display); font-style: var(--wm-style); font-size: 2rem; line-height: 1.05; color: var(--deep); }
+.specimen .b { font-family: var(--text); font-size: 0.92rem; color: var(--ink); }
+.specimen .note { font-size: 0.8rem; color: var(--mute); }
+
+.states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.states div { border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; background: var(--card); min-width: 0; }
+.states dt { font-size: 0.72rem; color: var(--mute); }
+.states dd { margin: 2px 0 0; font-family: var(--text); font-weight: 700; color: var(--deep); overflow-wrap: anywhere; }
+
+/* In the wild */
+.wild { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 28px; }
+.tile { border: 1px solid var(--rule); border-radius: 18px; background: var(--card); padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.bars { display: flex; flex-direction: column; gap: 8px; }
+.bar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-radius: 9px; font-size: 0.82rem; }
+.bar.l { background: #E9E3D8; color: #1D1D1F; }
+.bar.d { background: #1F1F24; color: #F5F5F7; }
+.bar svg { width: 20px; height: 20px; flex: none; }
+.bar .sp { margin-left: auto; opacity: 0.6; font-variant-numeric: tabular-nums; }
+
+.banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 24px -10px rgb(0 0 0 / 0.25); }
+.banner svg { width: 40px; height: 40px; flex: none; }
+.banner .who { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--mute); }
+.banner .ti { font-weight: 600; font-size: 0.9rem; }
+.banner .bo { font-size: 0.84rem; color: #4A4453; }
+.banner > div { min-width: 0; flex: 1; }
+.tile .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tile .hint { font-size: 0.78rem; color: var(--mute); }
+
+.win { border-radius: 12px; overflow: hidden; border: 1px solid #CFC6B6; background: var(--paper); }
+.win .tb { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; background: #EFE9DD; border-bottom: 1px solid #DDD4C4; font-size: 0.75rem; font-weight: 600; color: #4A4453; }
+.win .tb i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.win .tb i:nth-child(1) { background: #F2605A; } .win .tb i:nth-child(2) { background: #F6BD3B; } .win .tb i:nth-child(3) { background: #5BC454; margin-right: 6px; }
+.win .bd { padding: 20px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.win .drag { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.win .drag > svg:first-child { width: 72px; height: 72px; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.2)); }
+.win .drag .arrow { width: 44px; height: 20px; color: var(--deep); }
+.win .drag .folder { width: 72px; height: 60px; }
+.win .cap { font-family: var(--display); font-style: var(--wm-style); color: var(--deep); font-size: 1.1rem; text-align: center; line-height: 1.15; }
+
+/* Toasts take the active direction's colours */
+[data-slot="toast"] { border-color: color-mix(in oklab, var(--accent) 35%, var(--card)); }
+
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .wild { grid-template-columns: minmax(0, 1fr); }
+  .states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wrap { padding: 28px 16px 64px; }
+}
+@media (prefers-reduced-motion: reduce) { .desk { transition: none; } }
+</style>
+</head>
+<body data-active="press">
+
+<!-- Icon artwork: four cut-paper tiles on a 1024 grid, drawn once and reused at every size. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0"></feColorMatrix></filter>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#000000" flood-opacity="0.34"></feDropShadow></filter>
+    <filter id="band" x="-10%" y="-40%" width="120%" height="180%"><feDropShadow dx="0" dy="-5" stdDeviation="5" flood-color="#000000" flood-opacity="0.22"></feDropShadow></filter>
+    <filter id="cut" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.25"></feDropShadow></filter>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"></rect></clipPath>
+    <clipPath id="stickLo"><rect x="222" y="436" width="580" height="84" rx="16"></rect></clipPath>
+    <clipPath id="stickHi"><rect x="222" y="352" width="580" height="84" rx="16"></rect></clipPath>
+
+    <!-- A · Hot Press: a waffle iron, shut and cooking -->
+    <symbol id="i-press" viewBox="0 0 1024 1024">
+      <g clip-path="url(#tile)">
+        <rect x="100" y="100" width="824" height="824" fill="#F3B62F"></rect>
+        <circle cx="512" cy="480" r="330" fill="#F7C64E"></circle>
+        <g fill="none" stroke="#FFF6DC" stroke-width="24" stroke-linecap="round" filter="url(#cut)">
+          <path d="M420 366c-34-40 34-66 0-106s34-66 0-106"></path>
+          <path d="M512 346c-34-40 34-66 0-106s34-66 0-106"></path>
+          <path d="M604 366c-34-40 34-66 0-106s34-66 0-106"></path>
+        </g>
+        <path d="M100 742C240 700 360 770 512 742s280-36 412-6V924H100Z" fill="#E08A1E" filter="url(#band)"></path>
+        <path d="M100 822C260 786 400 846 560 818s260-30 364-10V924H100Z" fill="#B5571B" filter="url(#band)"></path>
+        <g filter="url(#lift)">
+          <rect x="300" y="668" width="76" height="26" rx="13" fill="#2B1B3D"></rect>
+          <rect x="648" y="668" width="76" height="26" rx="13" fill="#2B1B3D"></rect>
+          <rect x="742" y="484" width="152" height="42" rx="21" fill="#2B1B3D"></rect>
+          <path d="M240 540C240 430 340 392 512 392s272 38 272 148Z" fill="#4B3268"></path>
+          <path d="M304 468C344 430 424 416 512 416" fill="none" stroke="#6B4E8E" stroke-width="16" stroke-linecap="round"></path>
+          <rect x="262" y="530" width="500" height="62" rx="16" fill="#F8DC8E"></rect>
+          <g fill="#E3A63A">
+            <rect x="300" y="545" width="36" height="28" rx="6"></rect><rect x="364" y="545" width="36" height="28" rx="6"></rect><rect x="428" y="545" width="36" height="28" rx="6"></rect><rect x="492" y="545" width="36" height="28" rx="6"></rect><rect x="556" y="545" width="36" height="28" rx="6"></rect><rect x="620" y="545" width="36" height="28" rx="6"></rect><rect x="684" y="545" width="36" height="28" rx="6"></rect>
+          </g>
+          <path d="M240 588h544v44a48 48 0 0 1-48 48H288a48 48 0 0 1-48-48Z" fill="#3A2552"></path>
+          <path d="M352 584h60v50a30 30 0 0 1-60 0Z" fill="#FFF3D1"></path>
+          <path d="M596 584h44v28a22 22 0 0 1-44 0Z" fill="#FFF3D1"></path>
+          <circle cx="716" cy="634" r="15" fill="#FF6B4A"></circle>
+          <circle cx="252" cy="562" r="22" fill="#2B1B3D"></circle>
+        </g>
+        <rect x="100" y="100" width="824" height="824" filter="url(#grain)" opacity="0.2" style="mix-blend-mode:overlay"></rect>
+      </g>
+    </symbol>
+
+    <!-- B · Take One: a clapperboard about to snap shut -->
+    <symbol id="i-slate" viewBox="0 0 1024 1024">
+      <g clip-path="url(#tile)">
+        <rect x="100" y="100" width="824" height="824" fill="#E4472B"></rect>
+        <circle cx="512" cy="560" r="350" fill="#EC5A3C"></circle>
+        <path d="M100 800C240 760 380 826 540 796s260-30 384-8V924H100Z" fill="#C7341F" filter="url(#band)"></path>
+        <path d="M100 862C280 830 420 884 600 858s220-22 324-6V924H100Z" fill="#A82718" filter="url(#band)"></path>
+        <g stroke="#FFD45C" stroke-width="20" stroke-linecap="round" filter="url(#cut)">
+          <path d="M838 318l52-30"></path><path d="M852 374h62"></path><path d="M838 428l52 26"></path>
+        </g>
+        <g filter="url(#lift)">
+          <rect x="222" y="508" width="580" height="270" rx="30" fill="#FFF3DB"></rect>
+          <g fill="#241A4F">
+            <rect x="262" y="556" width="84" height="14" rx="7" opacity="0.4"></rect><rect x="262" y="584" width="130" height="40" rx="10"></rect>
+            <rect x="446" y="556" width="84" height="14" rx="7" opacity="0.4"></rect><rect x="446" y="584" width="130" height="40" rx="10"></rect>
+            <rect x="630" y="556" width="84" height="14" rx="7" opacity="0.4"></rect><rect x="630" y="584" width="130" height="40" rx="10"></rect>
+            <rect x="262" y="654" width="500" height="6" rx="3" opacity="0.25"></rect>
+            <rect x="496" y="696" width="266" height="36" rx="18" opacity="0.85"></rect>
+          </g>
+          <rect x="262" y="688" width="204" height="52" rx="26" fill="#49C5B6"></rect>
+          <g clip-path="url(#stickLo)">
+            <rect x="222" y="436" width="580" height="84" fill="#241A4F"></rect>
+            <g fill="#FFF3DB"><polygon points="262,436 320,436 280,520 222,520"></polygon><polygon points="392,436 450,436 410,520 352,520"></polygon><polygon points="522,436 580,436 540,520 482,520"></polygon><polygon points="652,436 710,436 670,520 612,520"></polygon><polygon points="782,436 840,436 800,520 742,520"></polygon></g>
+          </g>
+          <g transform="rotate(-13 246 436)" clip-path="url(#stickHi)">
+            <rect x="222" y="352" width="580" height="84" fill="#241A4F"></rect>
+            <g fill="#FFF3DB"><polygon points="222,352 280,352 320,436 262,436"></polygon><polygon points="352,352 410,352 450,436 392,436"></polygon><polygon points="482,352 540,352 580,436 522,436"></polygon><polygon points="612,352 670,352 710,436 652,436"></polygon><polygon points="742,352 800,352 840,436 782,436"></polygon></g>
+          </g>
+          <circle cx="252" cy="440" r="20" fill="#FFD45C"></circle>
+        </g>
+        <rect x="100" y="100" width="824" height="824" filter="url(#grain)" opacity="0.2" style="mix-blend-mode:overlay"></rect>
+      </g>
+    </symbol>
+
+    <!-- C · Carry-on: a latched suitcase in flight, tagged MAC to SPR -->
+    <symbol id="i-case" viewBox="0 0 1024 1024">
+      <g clip-path="url(#tile)">
+        <rect x="100" y="100" width="824" height="824" fill="#2A50D8"></rect>
+        <circle cx="512" cy="480" r="330" fill="#3862EC"></circle>
+        <g stroke="#CFE0FF" stroke-width="16" stroke-linecap="round" opacity="0.85">
+          <path d="M150 468h66"></path><path d="M132 540h96"></path><path d="M158 612h58"></path>
+        </g>
+        <path d="M100 772c60-50 150-50 200-10 50-50 150-50 200 0 50-45 140-45 190-5 60-40 160-30 234 20V924H100Z" fill="#CFE0FF" filter="url(#band)"></path>
+        <path d="M100 846c80-44 180-34 240 0 70-44 180-40 250 0 80-40 200-30 334 6V924H100Z" fill="#FFFFFF" filter="url(#band)"></path>
+        <g filter="url(#lift)" transform="rotate(-6 512 560)">
+          <path d="M420 410v-44a36 36 0 0 1 36-36h112a36 36 0 0 1 36 36v44" fill="none" stroke="#FFE7C2" stroke-width="30" stroke-linecap="round"></path>
+          <rect x="252" y="398" width="520" height="320" rx="60" fill="#F45B3C"></rect>
+          <path d="M252 506h520" stroke="#C63E25" stroke-width="10"></path>
+          <rect x="340" y="398" width="44" height="320" fill="#FFE7C2"></rect>
+          <rect x="640" y="398" width="44" height="320" fill="#FFE7C2"></rect>
+          <rect x="332" y="482" width="60" height="48" rx="12" fill="#1B2A6B"></rect>
+          <rect x="632" y="482" width="60" height="48" rx="12" fill="#1B2A6B"></rect>
+          <circle cx="512" cy="618" r="56" fill="#49C5B6"></circle>
+          <polygon points="512,582 522,607 549,608 528,625 535,651 512,636 489,651 496,625 475,608 502,607" fill="#FFFFFF"></polygon>
+          <path d="M604 372C640 338 690 352 706 392" stroke="#FFE7C2" stroke-width="8" fill="none" stroke-linecap="round"></path>
+          <g transform="rotate(16 706 392)" filter="url(#cut)">
+            <rect x="662" y="380" width="96" height="156" rx="16" fill="#E3B26B"></rect>
+            <circle cx="710" cy="404" r="9" fill="#2A50D8"></circle>
+            <rect x="680" y="432" width="60" height="12" rx="6" fill="#1B2A6B" opacity="0.7"></rect>
+            <rect x="680" y="456" width="42" height="12" rx="6" fill="#1B2A6B" opacity="0.7"></rect>
+            <rect x="680" y="490" width="60" height="24" rx="6" fill="#F45B3C"></rect>
+          </g>
+        </g>
+        <rect x="100" y="100" width="824" height="824" filter="url(#grain)" opacity="0.2" style="mix-blend-mode:overlay"></rect>
+      </g>
+    </symbol>
+
+    <!-- D · Wind-up: chattering teeth, mouth shut, key still turning -->
+    <symbol id="i-teeth" viewBox="0 0 1024 1024">
+      <g clip-path="url(#tile)">
+        <rect x="100" y="100" width="824" height="824" fill="#6C4CE0"></rect>
+        <circle cx="492" cy="512" r="330" fill="#7B5DEE"></circle>
+        <path d="M100 800C240 760 380 826 540 796s260-30 384-8V924H100Z" fill="#5636C4" filter="url(#band)"></path>
+        <path d="M100 866C280 834 420 888 600 862s220-22 324-6V924H100Z" fill="#432AA0" filter="url(#band)"></path>
+        <g fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" opacity="0.75">
+          <path d="M790 408c18-34 56-54 98-52"></path><path d="M790 622c18 34 56 54 98 52"></path>
+        </g>
+        <g filter="url(#lift)">
+          <ellipse cx="392" cy="744" rx="66" ry="27" fill="#FFC93C"></ellipse>
+          <ellipse cx="592" cy="744" rx="66" ry="27" fill="#FFC93C"></ellipse>
+          <rect x="730" y="500" width="100" height="30" rx="15" fill="#E0A21C"></rect>
+          <g fill="none" stroke="#FFC93C" stroke-width="26"><circle cx="856" cy="462" r="38"></circle><circle cx="856" cy="568" r="38"></circle></g>
+          <rect x="843" y="494" width="26" height="42" fill="#FFC93C"></rect>
+          <path d="M222 506C222 372 340 310 492 310s270 62 270 196Z" fill="#F4557A"></path>
+          <path d="M222 524C222 658 340 720 492 720s270-62 270-196Z" fill="#DB3A64"></path>
+          <rect x="222" y="498" width="540" height="34" fill="#8E1F45"></rect>
+          <g fill="#FFFFFF"><rect x="258" y="424" width="84" height="90" rx="22"></rect><rect x="354" y="424" width="84" height="90" rx="22"></rect><rect x="450" y="424" width="84" height="90" rx="22"></rect><rect x="546" y="424" width="84" height="90" rx="22"></rect><rect x="642" y="424" width="84" height="90" rx="22"></rect></g>
+          <g fill="#FFF1E2"><rect x="258" y="516" width="84" height="90" rx="22"></rect><rect x="354" y="516" width="84" height="90" rx="22"></rect><rect x="450" y="516" width="84" height="90" rx="22"></rect><rect x="546" y="516" width="84" height="90" rx="22"></rect><rect x="642" y="516" width="84" height="90" rx="22"></rect></g>
+        </g>
+        <rect x="100" y="100" width="824" height="824" filter="url(#grain)" opacity="0.2" style="mix-blend-mode:overlay"></rect>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header>
+    <p class="label">Shut it · brand and icon directions</p>
+    <h1>Shutting the lid is the start, not the end.</h1>
+    <p>Four directions with no moons and no Zs. Each one borrows an object you shut to set something going: an iron, a slate, a suitcase, a wind-up toy.</p>
+  </header>
+
+  <section class="block" aria-labelledby="lineup-label">
+    <div class="lineup-head">
+      <h2 class="label" id="lineup-label">All four on one desk</h2>
+      <ui-segmented-control id="desk" aria-label="Desktop colour" default-value="light">
+        <ui-segmented-control-indicator></ui-segmented-control-indicator>
+        <ui-segmented-control-item value="light">Light desktop</ui-segmented-control-item>
+        <ui-segmented-control-item value="dark">Dark desktop</ui-segmented-control-item>
+      </ui-segmented-control>
+    </div>
+    <div class="desk" data-desk="light"><div class="dock" id="dock"></div></div>
+  </section>
+
+  <ui-tabs id="dirs" default-value="press">
+    <ui-tabs-list aria-label="Brand directions">
+      <ui-tabs-tab value="press"><button type="button">A · Hot Press</button></ui-tabs-tab>
+      <ui-tabs-tab value="slate"><button type="button">B · Take One</button></ui-tabs-tab>
+      <ui-tabs-tab value="case"><button type="button">C · Carry-on</button></ui-tabs-tab>
+      <ui-tabs-tab value="teeth"><button type="button">D · Wind-up</button></ui-tabs-tab>
+    </ui-tabs-list>
+    <ui-tabs-panel value="press" data-dir="press"></ui-tabs-panel>
+    <ui-tabs-panel value="slate" data-dir="slate"></ui-tabs-panel>
+    <ui-tabs-panel value="case" data-dir="case"></ui-tabs-panel>
+    <ui-tabs-panel value="teeth" data-dir="teeth"></ui-tabs-panel>
+  </ui-tabs>
+</div>
+
+<ui-toast-region side="bottom" align="end">
+  <template>
+    <ui-toast>
+      <ui-toast-title></ui-toast-title>
+      <ui-toast-description></ui-toast-description>
+      <ui-toast-action><button data-variant="solid"></button></ui-toast-action>
+    </ui-toast>
+  </template>
+</ui-toast-region>
+
+<script type="module">
+const dirs = [
+  {
+    id: "press", letter: "A", name: "Hot Press", icon: "i-press",
+    tag: "Shut it. Let it cook.",
+    idea: "A waffle iron is a clamshell you shut and walk away from. The lid coming down is what starts the cooking, and you only open it when it's done. Side-on, it is already the silhouette of a closing laptop.",
+    colors: [["Butter", "#F3B62F", "Tile ground"], ["Cast iron", "#3A2552", "Ink and the iron itself"], ["Batter", "#F8DC8E", "Paper and highlights"], ["Syrup", "#E08A1E", "Layered bands"], ["Pilot light", "#FF6B4A", "Status dot and alerts"]],
+    typeNote: "Bagel Fat One with DM Sans, like a diner menu board.",
+    states: [["Warm copy", "Preheating"], ["On the Sprite", "Cooking"], ["Back on the Mac", "Order up"], ["Failed", "Burnt"]],
+    up: ["tty7 is on the iron", "Handed over in 7.1 s. No peeking."],
+    down: ["Order up: tty7", "3 files changed while the lid was shut."],
+    bar: "Cooking tty7",
+    glyph: '<path d="M4 11c0-3.2 3.4-5 8-5s8 1.8 8 5Z"></path><path d="M4 13.5h16V15a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15Z"></path><path d="M20 9.5h2.5"></path>',
+  },
+  {
+    id: "slate", letter: "B", name: "Take One", icon: "i-slate",
+    tag: "Shut it. Action.",
+    idea: "On a film set, the clapperboard snapping shut is the signal that the take has begun. Closing the lid is the clap. The slate's fields are real ones too: scene is the project, take is the hand-over count, roll is the Sprite.",
+    colors: [["Tomato", "#E4472B", "Tile ground"], ["Slate ink", "#241A4F", "Ink and the sticks"], ["Chalk", "#FFF3DB", "Paper and stripes"], ["Gel", "#49C5B6", "Accent, like a lighting gel"], ["Spark", "#FFD45C", "The snap, and status"]],
+    typeNote: "Anton with IBM Plex Mono: slate lettering and call-sheet figures.",
+    states: [["Warm copy", "Standing by"], ["On the Sprite", "Rolling"], ["Back on the Mac", "It's a wrap"], ["Failed", "Cut"]],
+    up: ["tty7, take 4. Rolling.", "Handed over in 7.1 s."],
+    down: ["That's a wrap on tty7", "3 files changed while the lid was shut."],
+    bar: "Rolling · tty7",
+    glyph: '<rect x="3.5" y="11" width="17" height="8.5" rx="1.5"></rect><path d="M3.8 10.4 19.6 5.4"></path><path d="M8 9.1 9.4 6.6M12.8 7.6l1.4-2.5"></path>',
+  },
+  {
+    id: "case", letter: "C", name: "Carry-on", icon: "i-case",
+    tag: "Shut it. It flies.",
+    idea: "Latch a suitcase and it can travel without you. The baggage tag is the hand-over: checked through from MAC to SPR, then back on the carousel when you open the lid. It also nods to the company it flies with.",
+    colors: [["Cobalt", "#2A50D8", "Tile ground"], ["Navy", "#1B2A6B", "Ink and latches"], ["Vermilion", "#F45B3C", "The case, and alerts"], ["Canvas", "#FFE7C2", "Straps and paper"], ["Kraft", "#E3B26B", "The tag"]],
+    typeNote: "Fraunces italic with Space Mono: a luggage label and its routing codes.",
+    states: [["Warm copy", "At the gate"], ["On the Sprite", "In flight"], ["Back on the Mac", "Landed"], ["Failed", "Delayed"]],
+    up: ["tty7 departed MAC", "Wheels up in 7.1 s. Landing at SPR."],
+    down: ["tty7 has landed", "3 files in your bag."],
+    bar: "In flight · tty7",
+    glyph: '<rect x="3.5" y="8" width="17" height="11.5" rx="2.5"></rect><path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8"></path><path d="M3.5 12.5h17"></path>',
+  },
+  {
+    id: "teeth", letter: "D", name: "Wind-up", icon: "i-teeth",
+    tag: "Shut it. It keeps going.",
+    idea: "Chattering teeth are the one toy that does its job with its mouth shut and nobody holding it. It is also the joke already in the name: you tell the laptop to shut it, and it carries on anyway.",
+    colors: [["Grape", "#6C4CE0", "Tile ground"], ["Deep grape", "#2C1A6E", "Ink"], ["Gum", "#F4557A", "The toy, and alerts"], ["Brass", "#FFC93C", "The key, and status"], ["Enamel", "#FFFFFF", "Teeth and paper"]],
+    typeNote: "Titan One with Nunito: toy-box packaging.",
+    states: [["Warm copy", "Winding"], ["On the Sprite", "Chattering"], ["Back on the Mac", "Run down"], ["Failed", "Jammed"]],
+    up: ["tty7 is wound up", "Handed over in 7.1 s. It'll chatter on without you."],
+    down: ["tty7 has run down", "3 files changed while the lid was shut."],
+    bar: "Chattering · tty7",
+    glyph: '<path d="M3.5 11.2C3.5 7.6 7 5.5 11 5.5s7.5 2.1 7.5 5.7Z"></path><path d="M3.5 12.8c0 3.6 3.5 5.7 7.5 5.7s7.5-2.1 7.5-5.7Z"></path><path d="M8.5 11.2v1.6M13.5 11.2v1.6"></path><path d="M18.5 12H22M22 10v4"></path>',
+  },
+]
+
+const icon = (d, label) => label
+  ? `<svg viewBox="0 0 1024 1024" role="img" aria-label="${label}"><use href="#${d.icon}"></use></svg>`
+  : `<svg viewBox="0 0 1024 1024" aria-hidden="true"><use href="#${d.icon}"></use></svg>`
+const glyph = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.glyph}</svg>`
+
+const panel = (d) => `
+  <div class="stage">
+    <div class="plate">
+      <svg class="big" viewBox="0 0 1024 1024" role="img" aria-label="${d.name} app icon"><use href="#${d.icon}"></use></svg>
+      <div class="sizes">
+        ${[128, 64, 32, 16].map((s) => `<figure><svg width="${s}" height="${s}" viewBox="0 0 1024 1024" aria-hidden="true"><use href="#${d.icon}"></use></svg><figcaption>${s}</figcaption></figure>`).join("")}
+      </div>
+    </div>
+    <div class="spec">
+      <div class="lockup">${icon(d)}<span class="wm">Shut it</span></div>
+      <div class="band">${d.tag}</div>
+      <p class="idea">${d.idea}</p>
+      <div class="block">
+        <h3 class="label">Palette</h3>
+        <div class="swatches">
+          ${d.colors.map(([n, hex, use]) => `
+            <div class="sw-item">
+              <ui-tooltip>
+                <ui-tooltip-trigger><button type="button" style="--c:${hex}" aria-label="${n}, ${hex}"></button></ui-tooltip-trigger>
+                <ui-tooltip-content>${use}</ui-tooltip-content>
+              </ui-tooltip>
+              <span class="nm">${n}</span><span class="hx">${hex}</span>
+            </div>`).join("")}
+        </div>
+      </div>
+      <div class="block">
+        <h3 class="label">Type</h3>
+        <div class="specimen">
+          <span class="d">Close the lid. Keep the work.</span>
+          <span class="b">Handed over in 7.1 s · 868 files · back on branch shutit/2026-11-29</span>
+          <span class="note">${d.typeNote}</span>
+        </div>
+      </div>
+      <div class="block">
+        <h3 class="label">Words for each state</h3>
+        <dl class="states">${d.states.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      </div>
+    </div>
+  </div>
+  <div class="wild">
+    <div class="tile">
+      <h3 class="label">Menu bar</h3>
+      <div class="bars">
+        <div class="bar l">${glyph(d)}<span>${d.bar}</span><span class="sp">14:02</span></div>
+        <div class="bar d">${glyph(d)}<span>${d.bar}</span><span class="sp">14:02</span></div>
+      </div>
+      <span class="hint">One-colour template glyph, 20 px.</span>
+    </div>
+    <div class="tile">
+      <div class="row">
+        <h3 class="label">Notification</h3>
+        <ui-button data-play="${d.id}"><button type="button" data-variant="solid">Play it</button></ui-button>
+      </div>
+      <div class="banner">${icon(d)}<div><div class="who"><span>Shut it</span><span>now</span></div><div class="ti">${d.up[0]}</div><div class="bo">${d.up[1]}</div></div></div>
+      <div class="banner">${icon(d)}<div><div class="who"><span>Shut it</span><span>1 min ago</span></div><div class="ti">${d.down[0]}</div><div class="bo">${d.down[1]}</div></div></div>
+    </div>
+    <div class="tile">
+      <h3 class="label">Installer window</h3>
+      <div class="win">
+        <div class="tb"><i></i><i></i><i></i>Shut it</div>
+        <div class="bd">
+          <div class="drag">
+            ${icon(d)}
+            <svg class="arrow" viewBox="0 0 44 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h38M32 3l8 7-8 7"></path></svg>
+            <svg class="folder" viewBox="0 0 96 80" aria-hidden="true"><path d="M6 14a8 8 0 0 1 8-8h22l8 10h38a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8Z" fill="#3F9BEA"></path><path d="M6 28h84v38a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8Z" fill="#6FC0FF"></path></svg>
+          </div>
+          <div class="cap">Drag Shut it to Applications.</div>
+        </div>
+      </div>
+    </div>
+  </div>`
+
+for (const d of dirs) {
+  document.querySelector(`ui-tabs-panel[value="${d.id}"]`).innerHTML = panel(d)
+}
+
+// The line-up: each icon is a button that opens its direction.
+const dock = document.querySelector("#dock")
+dock.innerHTML = dirs.map((d) => `
+  <ui-button class="pick" data-pick="${d.id}">
+    <button type="button" aria-current="${d.id === "press"}">
+      ${icon(d)}
+      <span class="n">${d.letter} · ${d.name}</span>
+      <span class="t">${d.tag}</span>
+    </button>
+  </ui-button>`).join("")
+
+const tabs = document.querySelector("#dirs")
+function show(id) {
+  document.body.dataset.active = id
+  for (const b of dock.querySelectorAll("[data-pick]")) {
+    b.querySelector("button").setAttribute("aria-current", String(b.dataset.pick === id))
+  }
+}
+tabs.addEventListener("valuechange", (event) => show(event.detail.value))
+dock.addEventListener("click", (event) => {
+  const pick = event.target.closest("[data-pick]")
+  if (!pick) return
+  if (tabs.api) tabs.api.select(pick.dataset.pick)
+  else tabs.setAttribute("value", pick.dataset.pick)
+  show(pick.dataset.pick)
+})
+
+document.querySelector("#desk").addEventListener("valuechange", (event) => {
+  document.querySelector(".desk").dataset.desk = event.detail.value
+})
+
+// "Play it" sends the hand-over notification as a real toast; its action plays the return.
+const toastModule = import("https://ui-sdk.dev/web/toast.js")
+document.addEventListener("click", async (event) => {
+  const play = event.target.closest("[data-play]")
+  if (!play) return
+  const d = dirs.find((x) => x.id === play.dataset.play)
+  const { toast } = await toastModule
+  toast(d.up[0], {
+    description: d.up[1],
+    action: { label: "Open the lid", onAction: () => toast.success(d.down[0], { description: d.down[1] }) },
+  })
+})
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+Draw a nineteenth-century steel-engraving of a laptop in side profile, open with its lid standing upright, as clean artwork for vector tracing.
+
+Two reference images are attached:
+1. A photograph of a laptop in side profile with its lid open at 90 degrees. Reproduce its POSE, PROPORTIONS AND GEOMETRY exactly: the hinge at the bottom LEFT, the thin flat lid standing vertically at the left, the slightly thicker flat base lying horizontally and extending to the right, squared ends with small corner radii, small feet under the base, port slots on the side of the base.
+2. An earlier engraving. Use it for LINE STYLE only: the outlines and the hatching.
+
+Geometry that must be exact:
+- The lid is perfectly vertical and the base perfectly horizontal: a clean right angle, like a capital letter L.
+- The lid is EXACTLY as tall as the base is long.
+- Both are straight, rigid slabs of uniform thickness, not tapered or curved. The lid is thinner than the base.
+- Draw ONLY the laptop and a short hatched ground shadow under the base. No arrow, no arc, no dashed lines, nothing else.
+
+Strict technical requirements:
+- Pure solid black ink on a pure solid white background. Two tones only: no grey, no beige, no paper texture, no gradients, no colour.
+- No rounded-square tile, no border, no frame, no drop shadow, no text, no numerals, no logo.
+- Square image, the drawing centred with a clear white margin on every side, nothing cropped.

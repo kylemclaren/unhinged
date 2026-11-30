@@ -1,0 +1,6 @@
+A design exploration board: four options in a 2x2 grid on a light warm-grey background, each cell a rounded off-white card, labelled with a small dark sans capital letter (A, B, C, D) at the cell's top-left and the option's name beside it. Each card shows ONE large macOS app icon (a rounded-square "squircle" tile, centred) and nothing else. These four are more abstract and geometric than literal.
+
+A  Fold — a single sheet of heavy paper folded in half along a crisp crease, the top half floating a few degrees open and casting a soft shadow; three thin coloured sheets peek from inside. Tile: charcoal plum. Papers: persimmon, butter, pale lilac, bone.
+B  Aperture — concentric rounded layers of paper closing toward the centre like an iris, leaving a small bright opening. Tile: midnight blue. Papers: peach, cornflower, ivory.
+C  Strata — the letter-like silhouette of a closed lid drawn only as one horizontal slot, with layered paper waves of colour flowing out of the slot and off the tile edge. Tile: rust brown. Papers: sky blue, cream, pale pink.
+D  Relay — two overlapping rounded paper shapes, one sliding behind the other as if handing something across, a thin bright seam where they meet. Tile: slate teal-grey. Papers: saffron, blush, ivory.

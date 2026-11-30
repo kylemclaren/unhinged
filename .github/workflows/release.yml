@@ -1,0 +1,130 @@
+name: Release
+
+# Push a tag such as v0.2.0 to build Unhinged-0.2.0.dmg, checksum it and publish it as a
+# GitHub Release. The landing site links its Download buttons to the latest release's
+# DMG, and the Homebrew cask (packaging/homebrew/unhinged.rb) points at the same file.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (e.g. 0.2.0). Defaults to the pushed tag.'
+        required: false
+
+permissions:
+  contents: write # create the release and upload its assets
+
+jobs:
+  release:
+    name: Build, package and release
+    # macOS 26 and its Xcode, for actool to compile the layered icon (Resources/AppIcon.icon).
+    runs-on: macos-26
+    env:
+      # All optional. Without them the workflow still publishes a DMG, signed ad hoc and not
+      # notarised, which Gatekeeper refuses until the quarantine flag is cleared.
+      MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
+      NOTARY_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Resolve version
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          [ -n "$VERSION" ] || VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building $VERSION"
+
+      - name: Import signing certificate
+        if: env.MACOS_CERTIFICATE_BASE64 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PWD="$(openssl rand -base64 24)"
+          security create-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          echo "$MACOS_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PWD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)".*/\1/')"
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity in the certificate."
+            exit 1
+          fi
+          echo "SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build the app and the disk image
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          UNIVERSAL: '1'
+        run: |
+          ./scripts/bundle.sh
+          OUT="dist/Unhinged-$VERSION.dmg" ./scripts/dmg.sh
+          echo "DMG_PATH=dist/Unhinged-$VERSION.dmg" >> "$GITHUB_ENV"
+
+      - name: Notarise and staple
+        if: env.SIGNING_IDENTITY != '' && env.NOTARY_APPLE_ID != '' && env.NOTARY_PASSWORD != ''
+        run: |
+          ./scripts/notarize.sh "$DMG_PATH"
+          echo "NOTARIZED=1" >> "$GITHUB_ENV"
+
+      - name: Checksum
+        run: |
+          cd dist
+          shasum -a 256 *.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "SHA256=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_ENV"
+
+      - name: Release notes
+        run: |
+          {
+            echo "## Unhinged $VERSION"
+            echo
+            echo "Download \`Unhinged-$VERSION.dmg\`, open it and drag Unhinged to Applications. It needs macOS 14 or later, on a MacBook."
+            echo
+            echo '```'
+            echo 'brew install --cask kylemclaren/tap/unhinged'
+            echo '```'
+            echo
+            if [ "${NOTARIZED:-0}" != 1 ]; then
+              echo "> This build is not notarised, so macOS will refuse to open it at first. After moving it to Applications, run:"
+              echo "> \`xattr -dr com.apple.quarantine /Applications/Unhinged.app\`"
+              echo
+            fi
+            echo "SHA-256: \`$SHA256\`"
+          } > dist/NOTES.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.dmg dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/*.dmg dist/SHA256SUMS.txt \
+              --title "Unhinged $VERSION" --notes-file dist/NOTES.md --verify-tag
+          fi
+
+      - name: Cask update
+        run: |
+          {
+            echo "### Homebrew cask"
+            echo "Set these in \`Casks/unhinged.rb\` in kylemclaren/homebrew-tap:"
+            echo '```ruby'
+            echo "version \"$VERSION\""
+            echo "sha256 \"$SHA256\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

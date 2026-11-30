@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The ProIcons "angle" glyph (MIT), centred: its 24-unit grid scaled by 38.
+       Drawn as filled outlines of its 1.5-unit round-capped strokes, because
+       Icon Composer does not honour round stroke caps. -->
+  <g transform="translate(56 56) scale(38)" fill="#35261B">
+    <path d="M3.5 4.25V16.75A3.75 3.75 0 0 0 7.25 20.5H19.75A.75 .75 0 0 0 19.75 19H7.25A2.25 2.25 0 0 1 5 16.75V4.25A.75 .75 0 0 0 3.5 4.25Z"/>
+    <path d="M4.25 9.606H4.644A9.75 9.75 0 0 1 14.394 19.356V19.75H12.894V19.356A8.25 8.25 0 0 0 4.644 11.106H4.25Z"/>
+  </g>
+</svg>

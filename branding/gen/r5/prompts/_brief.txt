@@ -1,0 +1,19 @@
+Draw a nineteenth-century steel-engraving of a laptop in side profile with its lid half closed, as clean artwork for vector tracing.
+
+Two reference images are attached:
+1. A photograph of a laptop in side profile (lid open at 90 degrees). Use it for PROPORTIONS AND GEOMETRY only: the thin flat lid, the slightly thicker flat base, their squared ends with small corner radii, the feet under the base, the port slots on the side, and the small hinge where they meet.
+2. An earlier engraving. Use it for LINE STYLE and composition only: the hatching, the arrow, the dashed earlier lid positions.
+
+Geometry that must be exact:
+- The hinge is at the RIGHT. The base lies flat and extends to the left. The lid is rotated down to about 28 degrees above the base.
+- The lid is EXACTLY the same length as the base, so that if it closed, the two would line up end to end as a perfect clamshell. Do not make the lid longer or shorter than the base.
+- The lid is a straight, rigid slab of uniform thickness from hinge to tip: not tapered, not curved, not pointed. Its free end is squared off with small rounded corners, like the reference photo. The lid is thinner than the base.
+- The base is a straight slab of uniform thickness with the same squared ends, two small feet beneath it, and two or three port slots on its side.
+- Three dashed earlier positions of the lid, each the SAME length as the lid, fan from the hinge at even angular steps above it.
+- A curved arrow above follows a true circular arc centred on the hinge, pointing down toward the lid's tip.
+- A short hatched ground shadow lies under the base.
+
+Strict technical requirements:
+- Pure solid black ink on a pure solid white background. Two tones only: no grey, no beige, no paper texture, no gradients, no colour, no red dot.
+- No rounded-square tile, no border, no frame, no drop shadow, no text, no numerals, no leader lines, no logo.
+- Square image, the drawing centred with a clear white margin on every side, nothing cropped.

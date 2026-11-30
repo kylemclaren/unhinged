@@ -1,0 +1,65 @@
+#!/bin/bash
+# Builds Unhinged.app (a menu bar app with no Dock icon) into ./build.
+#
+# Environment (all optional; the release workflow sets them):
+#   VERSION           the marketing version, e.g. 0.2.0 (default 0.1.0)
+#   BUILD_NUMBER      CFBundleVersion (default 1)
+#   SIGNING_IDENTITY  a "Developer ID Application: …" identity. Without one the app is
+#                     signed ad hoc, which runs here but which Gatekeeper refuses elsewhere.
+#   UNIVERSAL=1       build for Apple silicon and Intel in one binary
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION="${VERSION:-0.1.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
+ARCHS=()
+[ "${UNIVERSAL:-0}" = 1 ] && ARCHS=(--arch arm64 --arch x86_64)
+
+swift build -c release "${ARCHS[@]+"${ARCHS[@]}"}"
+BIN="$(swift build -c release "${ARCHS[@]+"${ARCHS[@]}"}" --show-bin-path)/Unhinged"
+APP=build/Unhinged.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/Unhinged"
+# The app icon, twice over:
+#   Assets.car    the layered icon (Resources/AppIcon.icon) that macOS 26 draws crisply,
+#                 with its own dark appearance. Compiled here by Xcode's actool.
+#   AppIcon.icns  the flat icon for older macOS. Rebuild it with branding/icon/icns.sh.
+if xcrun --find actool >/dev/null 2>&1; then
+  xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" \
+    --app-icon AppIcon --include-all-app-icons --platform macosx --target-device mac \
+    --minimum-deployment-target 14.0 --enable-on-demand-resources NO --development-region en \
+    --output-partial-info-plist "$(mktemp)" --errors --warnings >/dev/null
+else
+  echo "actool not found: building without the layered icon" >&2
+fi
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>dev.unhinged.app</string>
+  <key>CFBundleName</key><string>Unhinged</string>
+  <key>CFBundleDisplayName</key><string>Unhinged</string>
+  <key>CFBundleExecutable</key><string>Unhinged</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHumanReadableCopyright</key><string>Prototype</string>
+</dict>
+</plist>
+PLIST
+
+if [ -n "${SIGNING_IDENTITY:-}" ]; then
+  # Developer ID: the hardened runtime and a secure timestamp are what notarisation needs.
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$APP"
+else
+  codesign --force --sign - "$APP"
+fi
+echo "Built $APP ($VERSION, build $BUILD_NUMBER)"

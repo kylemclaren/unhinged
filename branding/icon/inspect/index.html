@@ -1,0 +1,194 @@
+<title>Unhinged Icon Inspector</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: sticky controls on top, one inspection card per option, then the icons in place (Dock, menu bar). */
+:root {
+  --bg: #F3F1EC;
+  --card: #FFFFFF;
+  --fg: #221C16;
+  --muted: #6B6258;
+  --rule: #DDD8CF;
+  --accent: #35261B;
+  --accent-fg: #F8EEDA;
+  --control: #E9E5DD;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17151A; --card: #211F25; --fg: #EFEAE2; --muted: #A59D93; --rule: #36323B;
+    --accent: #F2E4C7; --accent-fg: #221C16; --control: #2C2931; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17151A; --card: #211F25; --fg: #EFEAE2; --muted: #A59D93; --rule: #36323B;
+  --accent: #F2E4C7; --accent-fg: #221C16; --control: #2C2931; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+.wrap {
+  max-width: 1180px; margin: 0 auto; padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px;
+}
+h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 1rem; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 68ch; }
+.label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+
+/* Controls */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.controls {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px;
+  padding: 12px 14px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card);
+}
+.group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 10px; background: var(--control); }
+.seg button {
+  font: inherit; font-size: 0.85rem; padding: 5px 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--fg); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.seg button:focus-visible, input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="range"] { width: min(240px, 50vw); accent-color: var(--accent); }
+output { font-family: var(--mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; min-width: 4.5ch; }
+
+/* Option cards */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { border: 1px solid var(--rule); border-radius: 16px; background: var(--card); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card header { display: flex; flex-direction: column; gap: 2px; }
+.card header p { color: var(--muted); font-size: 0.86rem; }
+.tag { font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--control); color: var(--muted); margin-left: 8px; vertical-align: middle; }
+
+/* Specimen backdrops are fixed colours on purpose: they stand in for a desktop, not for this page's theme. */
+.stage { border-radius: 12px; min-height: 280px; padding: 18px; display: flex; align-items: center; justify-content: center; overflow: auto; }
+[data-backdrop="light"] .stage, [data-backdrop="light"] .strip, [data-backdrop="light"] .place { background: #E7E3DB; color: #2B2118; }
+[data-backdrop="dark"] .stage, [data-backdrop="dark"] .strip, [data-backdrop="dark"] .place { background: #1B1A1F; color: #E9E4DC; }
+[data-backdrop="blue"] .stage, [data-backdrop="blue"] .strip, [data-backdrop="blue"] .place { background: #3A6A9E; color: #F4F7FB; }
+.stage img { display: block; flex: none; max-width: none; }
+
+.strip { border-radius: 12px; padding: 14px 16px; display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+figcaption { font-family: var(--mono); font-size: 0.72rem; opacity: 0.75; }
+canvas { image-rendering: pixelated; display: block; width: 96px; height: 96px; border-radius: 4px; }
+.zoom { margin-left: auto; display: flex; gap: 14px; }
+
+/* In place */
+.place { border-radius: 16px; padding: 22px 16px; display: flex; flex-direction: column; gap: 22px; align-items: center; }
+.dock { display: flex; align-items: flex-end; gap: 10px; padding: 8px 12px; border-radius: 22px; background: rgb(255 255 255 / 0.22); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); flex-wrap: wrap; justify-content: center; }
+.dock figure img { width: 64px; height: 64px; display: block; }
+.dock .other { width: 52px; height: 52px; margin: 6px; border-radius: 13px; background: rgb(127 127 127 / 0.45); }
+.menubar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; width: min(620px, 100%); height: 28px; padding: 0 14px; border-radius: 8px; font-size: 0.8rem; }
+.menubar.l { background: #F4F2EE; color: #1D1D1F; } .menubar.d { background: #26252B; color: #F2F2F5; }
+.menubar svg { width: 18px; height: 18px; flex: none; }
+.menubar .app { margin-right: auto; font-weight: 600; }
+.note { color: var(--muted); font-size: 0.82rem; }
+
+@media (max-width: 860px) { .cards { grid-template-columns: minmax(0, 1fr); } .zoom { margin-left: 0; } }
+</style>
+
+<div class="wrap" id="root" data-backdrop="light">
+  <div>
+    <h1>Unhinged icon inspector</h1>
+    <p class="lede">Three options built on the menu bar glyph, plus the icon the app has now. Change the backdrop and size to compare them.</p>
+  </div>
+
+  <div class="controls">
+    <div class="group">
+      <span class="label" id="backdrop-label">Backdrop</span>
+      <div class="seg" role="group" aria-labelledby="backdrop-label">
+        <button type="button" id="bd-light" data-bd="light" aria-pressed="true">Light</button>
+        <button type="button" id="bd-dark" data-bd="dark" aria-pressed="false">Dark</button>
+        <button type="button" id="bd-blue" data-bd="blue" aria-pressed="false">Blue</button>
+      </div>
+    </div>
+    <div class="group">
+      <label class="label" for="size">Preview size</label>
+      <input type="range" id="size" min="16" max="512" step="1" value="256">
+      <output id="size-out" for="size">256 px</output>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <section class="card" aria-labelledby="place-h">
+    <header>
+      <h2 id="place-h">In place</h2>
+      <p>All four in a Dock at 64 px, and the menu bar glyph they are meant to match.</p>
+    </header>
+    <div class="place">
+      <div class="dock" id="dock"></div>
+      <div class="menubar l"><span class="app">Unhinged</span><span id="glyph-l"></span><span>Mon 30 Nov 14:02</span></div>
+      <div class="menubar d"><span class="app">Unhinged</span><span id="glyph-d"></span><span>Mon 30 Nov 14:02</span></div>
+    </div>
+    <p class="note">The glyph is the "angle" icon from ProIcons (MIT). The enlarged 32 and 16 px views are rasterised by your browser, so they are close to, not identical to, what the .icns will hold.</p>
+  </section>
+</div>
+
+<script>
+const OPTIONS = [
+  { id: "glyph", file: "opt-glyph.svg", name: "1 · Glyph, ink on ivory", note: "The glyph itself, enlarged, on the Fig. 1 paper tile." },
+  { id: "glyph-dark", file: "opt-glyph-dark.svg", name: "2 · Glyph, ivory on ink", note: "The same mark inverted on a dark sepia tile." },
+  { id: "engraved", file: "opt-engraved.svg", name: "3 · Engraved laptop, posed like the glyph", note: "Traced engraving with the glyph's arc drawn over it." },
+  { id: "current", file: "current.svg", name: "Current app icon", tag: "in the app now", note: "The engraved closing lid, before the glyph was chosen." },
+];
+const GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Menu bar glyph"><path d="M4.25 4.25v12.5a3 3 0 0 0 3 3h12.5"/><path d="M4.25 10.356h.394a9 9 0 0 1 9 9v.394"/></svg>';
+
+const root = document.getElementById("root");
+const cards = document.getElementById("cards");
+const dock = document.getElementById("dock");
+const sizeInput = document.getElementById("size");
+const sizeOut = document.getElementById("size-out");
+
+cards.innerHTML = OPTIONS.map((o) => `
+  <section class="card" aria-labelledby="h-${o.id}">
+    <header>
+      <h2 id="h-${o.id}">${o.name}${o.tag ? `<span class="tag">${o.tag}</span>` : ""}</h2>
+      <p>${o.note}</p>
+    </header>
+    <div class="stage"><img class="big" src="${o.file}" alt="${o.name}" width="256" height="256"></div>
+    <div class="strip">
+      ${[128, 64, 32, 16].map((s) => `<figure><img src="${o.file}" alt="" width="${s}" height="${s}"><figcaption>${s}</figcaption></figure>`).join("")}
+      <div class="zoom">
+        <figure><canvas data-src="${o.file}" data-px="32" width="32" height="32" aria-label="${o.name} at 32 pixels, enlarged"></canvas><figcaption>32, enlarged</figcaption></figure>
+        <figure><canvas data-src="${o.file}" data-px="16" width="16" height="16" aria-label="${o.name} at 16 pixels, enlarged"></canvas><figcaption>16, enlarged</figcaption></figure>
+      </div>
+    </div>
+  </section>`).join("");
+
+dock.innerHTML = '<span class="other"></span>'
+  + OPTIONS.map((o) => `<figure><img src="${o.file}" alt="${o.name}"><figcaption>${o.name.split(" · ")[0].replace("Current app icon", "now")}</figcaption></figure>`).join("")
+  + '<span class="other"></span>';
+document.getElementById("glyph-l").innerHTML = GLYPH;
+document.getElementById("glyph-d").innerHTML = GLYPH;
+
+// True-pixel views: draw each icon at 32 and 16 px, then let CSS enlarge the pixels.
+for (const canvas of document.querySelectorAll("canvas[data-src]")) {
+  const img = new Image();
+  img.onload = () => {
+    const px = Number(canvas.dataset.px);
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, px, px);
+    ctx.drawImage(img, 0, 0, px, px);
+  };
+  img.src = canvas.dataset.src;
+}
+
+function setSize(px) {
+  sizeOut.textContent = px + " px";
+  for (const img of document.querySelectorAll("img.big")) { img.width = px; img.height = px; }
+}
+sizeInput.addEventListener("input", () => setSize(Number(sizeInput.value)));
+setSize(Number(sizeInput.value));
+
+for (const button of document.querySelectorAll("[data-bd]")) {
+  button.addEventListener("click", () => {
+    root.dataset.backdrop = button.dataset.bd;
+    for (const b of document.querySelectorAll("[data-bd]")) b.setAttribute("aria-pressed", String(b === button));
+  });
+}
+</script>

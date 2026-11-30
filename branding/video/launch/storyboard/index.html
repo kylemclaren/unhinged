@@ -1,0 +1,291 @@
+<title>Unhinged Launch Storyboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+/* Layout: a patent sheet's index. A title block, a ruler marked in frames, then each beat as a plate beside its parts list. */
+:root {
+  --paper: #F3E8D0;
+  --paper-deep: #E9DBBB;
+  --ink: #2E2016;
+  --ink-soft: #6A5741;
+  --rule: #BDA67E;
+  --crab: #B9552F;
+  --display: "Libre Baskerville", Baskerville, "Hoefler Text", Georgia, serif;
+  --body: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #1D1610; --paper-deep: #2A2017; --ink: #ECDFC3; --ink-soft: #B6A384; --rule: #5C4A36; --crab: #E39070; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --paper: #1D1610; --paper-deep: #2A2017; --ink: #ECDFC3; --ink-soft: #B6A384; --rule: #5C4A36; --crab: #E39070; color-scheme: dark; }
+
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 1.0625rem; line-height: 1.55; }
+.sheet { max-width: 68rem; margin: 0 auto; padding-block: 2.5rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 3rem; }
+h1, h2, h3, p, dl, dd, ol, ul, figure { margin: 0; }
+h1, h2, h3 { text-wrap: balance; font-family: var(--display); font-weight: 400; }
+.label { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-soft); }
+
+/* title block */
+.title { display: flex; flex-direction: column; gap: 1rem; border-bottom: 3px double var(--rule); padding-bottom: 1.75rem; }
+.title h1 { font-style: italic; font-size: clamp(2.1rem, 6vw, 3.4rem); line-height: 1.08; }
+.title p { max-width: 62ch; }
+.spec { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; font-family: var(--mono); font-size: 0.8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.spec b { color: var(--ink); font-weight: 500; }
+
+/* the ruler */
+.ruler-wrap { display: flex; flex-direction: column; gap: 0.75rem; }
+.ruler-scroll { overflow-x: auto; }
+.ruler { min-width: 40rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.ruler .bar { display: flex; height: 2.6rem; border: 1px solid var(--ink); }
+.ruler .bar a { display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--ink); color: var(--ink); text-decoration: none; font-family: var(--mono); font-size: 0.8125rem; min-width: 0; }
+.ruler .bar a:first-child { border-left: 0; }
+.ruler .bar a:nth-child(even) { background: var(--paper-deep); }
+.ruler .bar a:hover, .ruler .bar a:focus-visible { background: var(--ink); color: var(--paper); outline: none; }
+.ruler .ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.6875rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+/* beats */
+.beats { display: flex; flex-direction: column; gap: 0; list-style: none; padding: 0; }
+.beat { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 1.25rem 2.25rem; padding-block: 2rem; border-top: 1px solid var(--rule); scroll-margin-top: 1rem; }
+.beat:first-child { border-top: 0; padding-top: 0; }
+.beat figure { display: flex; flex-direction: column; gap: 0.4rem; }
+.beat img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border: 1px solid var(--ink); background: var(--paper-deep); }
+.beat figcaption { font-family: var(--mono); font-size: 0.6875rem; color: var(--ink-soft); }
+.beat .notes { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.beat header { display: flex; flex-direction: column; gap: 0.3rem; }
+.beat .when { font-family: var(--mono); font-size: 0.8125rem; color: var(--crab); font-variant-numeric: tabular-nums; }
+.beat h3 { font-size: 1.5rem; line-height: 1.2; }
+.beat h3 i { font-style: italic; }
+.parts { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.6rem 1rem; }
+.parts dt { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-soft); padding-top: 0.2rem; }
+.parts dd { max-width: 58ch; }
+.cap { font-family: var(--display); font-style: italic; }
+.cap small { display: block; font-size: 0.9em; }
+.none { color: var(--ink-soft); }
+
+/* choices and notes */
+.block { display: flex; flex-direction: column; gap: 1.1rem; border-top: 3px double var(--rule); padding-top: 1.75rem; }
+.block h2 { font-size: 1.6rem; font-style: italic; }
+.block > p { max-width: 65ch; }
+.winks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.winks li { border: 1px solid var(--ink); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.winks .line { font-family: var(--display); font-style: italic; font-size: 1.05rem; line-height: 1.4; }
+.winks .why { font-size: 0.9375rem; color: var(--ink-soft); }
+.twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2.5rem; }
+.twocol h3 { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 0.6rem; }
+.twocol ul, .twocol ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.twocol li { max-width: 60ch; }
+
+@media (max-width: 40rem) {
+  .beat { grid-template-columns: minmax(0, 1fr); }
+  .beat figure { max-width: 26rem; }
+  .parts { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+  .parts dd { margin-bottom: 0.6rem; }
+}
+</style>
+
+<div class="sheet">
+
+  <header class="title">
+    <span class="label">Storyboard, first pass · 30 November 2026</span>
+    <h1>Unhinged launch video</h1>
+    <p>One continuous take across a single patent sheet. The Claude Code crab leaves the laptop that is being carried about, shuts the lid of another, takes its work to a sandbox, and is home with it finished when the lid opens again. Every still below is a real frame from the Blender scene, rendered at final size.</p>
+    <div class="spec">
+      <span><b>15.0 s</b> · 450 frames at 30 fps</span>
+      <span><b>4:5</b> · 1080 × 1350</span>
+      <span><b>No cuts</b></span>
+      <span><b>Reads muted</b> · effects and a quiet music bed</span>
+    </div>
+  </header>
+
+  <section class="ruler-wrap" aria-label="Timeline">
+    <span class="label">The take, to scale. Each cell is one beat; choose one to jump to it.</span>
+    <div class="ruler-scroll">
+      <div class="ruler">
+        <div class="bar">
+          <a href="#beat-1" style="flex:65" title="Prior art">1</a>
+          <a href="#beat-2" style="flex:52" title="The exit">2</a>
+          <a href="#beat-3" style="flex:28" title="The presenter">3</a>
+          <a href="#beat-4" style="flex:30" title="Lid, closing">4</a>
+          <a href="#beat-5" style="flex:14" title="Lid, closed">5</a>
+          <a href="#beat-6" style="flex:52" title="Collecting the work">6</a>
+          <a href="#beat-7" style="flex:34" title="The route">7</a>
+          <a href="#beat-8" style="flex:60" title="The sandbox">8</a>
+          <a href="#beat-9" style="flex:52" title="The return">9</a>
+          <a href="#beat-10" style="flex:62" title="End card">10</a>
+        </div>
+        <div class="ticks"><span>0 s</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15 s</span></div>
+      </div>
+    </div>
+  </section>
+
+  <ol class="beats">
+
+    <li class="beat" id="beat-1">
+      <figure><img src="stills/b01.jpg" alt="An engraved mannequin walks with a laptop held ajar; an orange crab sits at the laptop's open edge. Caption: Fig. 1, prior art." width="1080" height="1350"><figcaption>frame 24</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">0.0 – 2.2 s · frames 1–66</span><h3>1. Prior art</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>A faceless mannequin strides on the spot, carrying its laptop with the lid held ajar. The crab sits in the gap, still typing.</dd>
+          <dt>Camera</dt><dd>Close on the figure, pushing in slowly. Frame 1 is what X shows as the thumbnail, so it opens already composed.</dd>
+          <dt>On screen</dt><dd class="cap">FIG. 1 — PRIOR ART<small>Lid held ajar, in transit.</small></dd>
+          <dt>Sound</dt><dd>Music in. Brisk footsteps on a wooden floor, light key taps.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-2">
+      <figure><img src="stills/b02.jpg" alt="The crab in mid-air, dropping out of the mannequin's laptop toward the desk." width="1080" height="1350"><figcaption>frame 76</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">2.2 – 3.9 s · frames 66–118</span><h3>2. The exit</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The crab hops out of the carried laptop, lands on the desk and scuttles to the right, toward the next figure.</dd>
+          <dt>Camera</dt><dd>Follows it along the desk. The ink bottle, pencils and ruler slide past in the foreground, which is where the depth shows.</dd>
+          <dt>On screen</dt><dd class="none">Nothing new.</dd>
+          <dt>Sound</dt><dd>A small landing, then quick scuttling taps.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-3">
+      <figure><img src="stills/b03.jpg" alt="The crab stands beside an open engraved laptop and leans a brass pointer against the lid. A circular inset, Detail A, shows the menu bar mark." width="1080" height="1350"><figcaption>frame 138</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">3.9 – 4.9 s · frames 118–146</span><h3>3. The presenter</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The crab stops at the laptop, raises a brass pointer and taps the lid, like a lecturer presenting its own invention.</dd>
+          <dt>Camera</dt><dd>Settles wide enough to hold the crab, the laptop and Detail A, which shows the Unhinged menu bar mark at home.</dd>
+          <dt>On screen</dt><dd class="none">No caption yet. The drawn arc and the dashed earlier positions show where the lid will go.</dd>
+          <dt>Sound</dt><dd>One tap of brass on metal.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-4">
+      <figure><img src="stills/b04.jpg" alt="The laptop lid part-way through falling shut, passing its dashed earlier positions." width="1080" height="1350"><figcaption>frame 164</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">4.9 – 5.9 s · frames 146–176</span><h3>4. Lid, closing</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The lid leans back a touch, then falls through its dashed positions, faster and faster.</dd>
+          <dt>Camera</dt><dd>A slow push, nothing else. The lid is the only thing moving.</dd>
+          <dt>On screen</dt><dd class="none">Nothing new.</dd>
+          <dt>Sound</dt><dd>A hinge creak and a rush of air.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-5">
+      <figure><img src="stills/b05.jpg" alt="The lid shut. Detail A now shows the mark with a dot. Caption: Fig. 2, lid, closed. Claude Code, uninterrupted." width="1080" height="1350"><figcaption>frame 186</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">5.9 – 6.3 s · frames 176–190</span><h3>5. Lid, closed</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The lid lands with one small bounce. In Detail A the mark gains its dot: the work is away. The caption appears.</dd>
+          <dt>Camera</dt><dd>Holds.</dd>
+          <dt>On screen</dt><dd class="cap">FIG. 2 — LID, CLOSED<small>Claude Code, uninterrupted.</small></dd>
+          <dt>Sound</dt><dd>A soft thud, then a pen scratch as the caption is written.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-6">
+      <figure><img src="stills/b06.jpg" alt="The crab walks along the top of the shut laptop carrying three sheets of paper on its back." width="1080" height="1350"><figcaption>frame 218</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">6.3 – 8.1 s · frames 190–242</span><h3>6. Collecting the work</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The crab hops onto the shut lid. Three sheets of work rise out of the laptop onto its back, and it walks across the lid with them.</dd>
+          <dt>Camera</dt><dd>Starts to travel right with the crab and does not stop until the sandbox.</dd>
+          <dt>On screen</dt><dd class="none">The FIG. 2 caption stays until it leaves the frame.</dd>
+          <dt>Sound</dt><dd>Paper sliding, scuttling on metal.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-7">
+      <figure><img src="stills/b07.jpg" alt="The crab, tilted, climbs a dashed line toward an engraved cloud, sheets still on its back." width="1080" height="1350"><figcaption>frame 254</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">8.1 – 9.4 s · frames 242–276</span><h3>7. The route</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>It drops to the desk, climbs the dashed route drawn on the sheet, and hops up onto the cloud.</dd>
+          <dt>Camera</dt><dd>Glides up and to the right with it in one movement.</dd>
+          <dt>On screen</dt><dd class="none">Reference numeral 16 marks the route. No caption.</dd>
+          <dt>Sound</dt><dd>Scuttling that rises in pitch, a small hop.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-8">
+      <figure><img src="stills/b08.jpg" alt="The crab stands on the flat top of an engraved cloud with sheets on its back. Caption: Fig. 3, a sandbox. Claude Code, at work elsewhere." width="1080" height="1350"><figcaption>frame 300</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">9.4 – 11.2 s · frames 276–336</span><h3>8. The sandbox</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>On the cloud the crab works. One at a time, the three sheets flip over and come back ticked.</dd>
+          <dt>Camera</dt><dd>A slow push on the cloud.</dd>
+          <dt>On screen</dt><dd class="cap">FIG. 3 — A SANDBOX<small>Claude Code, at work elsewhere.</small></dd>
+          <dt>Sound</dt><dd>Three soft stamps, one per sheet.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-9">
+      <figure><img src="stills/b09.jpg" alt="The wide end framing: the lid swinging open on the left while the crab comes back down the dashed route with ticked sheets." width="1080" height="1350"><figcaption>frame 368</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">11.2 – 12.9 s · frames 336–388</span><h3>9. The return</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The lid swings open. The crab runs back down the route with the finished work and hops onto the laptop once the lid has swung clear. In Detail A the dot goes.</dd>
+          <dt>Camera</dt><dd>Pulls back and rises to the final framing, arriving just as the lid starts to move.</dd>
+          <dt>On screen</dt><dd class="none">The title block comes into view from above.</dd>
+          <dt>Sound</dt><dd>The hinge again, and very fast scuttling.</dd>
+        </dl>
+      </div>
+    </li>
+
+    <li class="beat" id="beat-10">
+      <figure><img src="stills/b10.jpg" alt="The end card: the Unhinged mark, title, tagline and For Claude Code above the open laptop, with the crab standing on it holding ticked sheets. Caption: Fig. 4, lid, reopened." width="1080" height="1350"><figcaption>frame 430</figcaption></figure>
+      <div class="notes">
+        <header><span class="when">12.9 – 15.0 s · frames 388–450</span><h3>10. End card</h3></header>
+        <dl class="parts">
+          <dt>Action</dt><dd>The caption changes to FIG. 4, which carries the one wink. The crab, home under the open lid with its work, gives one small hop. Then everything holds for two seconds.</dd>
+          <dt>Camera</dt><dd>The barest push. Mark, name, tagline and “For Claude Code.” sit above the invention.</dd>
+          <dt>On screen</dt><dd class="cap">FIG. 4 — LID, REOPENED<small>Work, finished. Operator, at lunch.</small></dd>
+          <dt>Sound</dt><dd>The music resolves. One last pen scratch.</dd>
+        </dl>
+      </div>
+    </li>
+
+  </ol>
+
+  <section class="block">
+    <h2>The wink: choose one</h2>
+    <p>Everything is formal until the last caption. These are three candidates for the second line of FIG. 4. The stills use the first.</p>
+    <ul class="winks">
+      <li><span class="label">A · in the stills</span><span class="line">Work, finished. Operator, at lunch.</span><span class="why">Keeps the patent grammar and lets the joke be the word “lunch”.</span></li>
+      <li><span class="label">B</span><span class="line">Nobody carried anything.</span><span class="why">Pays off the prior art in FIG. 1 directly. Drier.</span></li>
+      <li><span class="label">C</span><span class="line">It never stopped. You did.</span><span class="why">Breaks character the most and speaks to the viewer.</span></li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>What to mark</h2>
+    <div class="twocol">
+      <div>
+        <h3>Decisions I need from you</h3>
+        <ol>
+          <li>The look of the set: paper cut-outs in front of a lit sheet, with a real desk and soft focus. Right, or should it be flatter?</li>
+          <li>The crab: its size against the laptop, and the engraved orange treatment.</li>
+          <li>The ending: the crab home on the laptop under the title, rather than standing beside it.</li>
+          <li>The wink line, A, B or C.</li>
+          <li>Any beat that should be longer, shorter or gone.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Placeholder in this pass</h3>
+        <ul>
+          <li>The mannequin is softer and greyer than the laptop engraving. It will be redrawn in the same strict line work, with its legs as separate pieces so it can walk.</li>
+          <li>The crab’s hatching is drawn by code on its exact pixel shape. It can be re-engraved once you approve the direction.</li>
+          <li>Detail A is a simple version of the menu bar. The mark itself is the real one.</li>
+          <li>Stills cannot show timing. The motion between them exists in the scene but has not been rendered or reviewed.</li>
+          <li>No sound exists yet. The sound notes are a plan, and the music source is still to be confirmed.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</div>

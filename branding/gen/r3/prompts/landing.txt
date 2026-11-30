@@ -1,0 +1,11 @@
+Deliverable: a landing page design for the app, shown as one browser-width web page screenshot, landscape, laid out like the first page of a printed patent specification on ivory paper.
+Top left: the wordmark "Shut it". Top right: a small outlined button "Download for Mac".
+Left column: the large engraved figure of the laptop with its lid closing, with numbered leader lines 1, 2, 3 and the caption "FIG. 1 — LID, CLOSING".
+Right column, in the engraved serif:
+Headline: "A method for leaving work running."
+Then a short numbered list under the small-capitals heading "WHAT IS CLAIMED":
+"1. A method wherein the lid is closed and the work continues."
+"2. The method of claim 1, wherein nothing is lost."
+"3. The method of claim 2, wherein you go to lunch."
+Then one solid sepia-black button with ivory text: "Download for Mac", and beneath it a small line: "macOS 14 or later. Lives in your menu bar."
+The red stamp dot sits near the headline like an approval stamp.

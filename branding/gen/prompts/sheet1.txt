@@ -1,0 +1,6 @@
+A design exploration board: four options in a 2x2 grid on a light warm-grey background, each cell a rounded off-white card, labelled with a small dark sans capital letter (A, B, C, D) at the cell's top-left and the option's name beside it. Each card shows ONE large macOS app icon (a rounded-square "squircle" tile, centred) and nothing else.
+
+A  Hinge — two planes of thick paper meeting at a narrow acute angle, seen side-on like a laptop almost closed, with a thin band of warm layered paper strata visible in the gap. Tile: deep ink navy. Papers: ochre, dusty rose, pale sky, bone.
+B  Bookmark — a closed clothbound book seen at a slight angle, with a single ribbon marker hanging from the pages. Tile: aubergine. Papers: apricot, muted lilac, bone.
+C  Pearl — a closed oyster shell built from fanned strata of paper, a hairline gap showing one small pearl. Tile: deep petrol blue. Papers: coral, sand, pale aqua, ivory.
+D  Seal — the back of an envelope with its flap closed and a round layered-paper seal where the flap meets. Tile: oxblood. Papers: marigold, blush, cream.

@@ -1,0 +1,9 @@
+Draw a nineteenth-century steel engraving, in the manner of a patent drawing plate, as clean artwork for vector tracing.
+
+One reference image is attached: an earlier engraving of a laptop. Use it for LINE STYLE only (the outlines, the parallel hatching and cross-hatching), and for how a laptop looks in side profile: two thin rigid slabs joined by a hinge.
+
+Strict technical requirements:
+- Pure solid black ink on a pure solid white background. Two tones only: no grey, no beige, no paper texture, no gradients, no colour.
+- No border, no frame, no drop shadow, no text, no numerals, no labels, no logo, no arrows, no dashed lines.
+- The drawing centred with a clear white margin on every side, nothing cropped.
+- One closed, continuous outer outline around the whole subject, so it can be cut out as a paper silhouette.

@@ -1,0 +1,5 @@
+Development of an approved brand direction for a macOS menu bar app called "Shut it". What it does: when you close your MacBook's lid, your coding agent keeps working in the cloud; open the lid and the work is back.
+
+The direction is "Fig. 1": a nineteenth-century patent illustration. Match the attached reference exactly: fine cross-hatched steel-engraving line art in sepia-black ink on aged ivory paper, numbered leader lines, dashed construction lines, an italic engraved-style serif with small capitals for captions, and ONE deep red round stamp dot as the only colour. The tone is formal with a dry wit.
+
+Avoid: any colour other than ivory, sepia-black and that one red; cut paper; sleep imagery; mascots or faces; any real patent office name, crest, seal or number. Spell every piece of text exactly as written and add no other text.

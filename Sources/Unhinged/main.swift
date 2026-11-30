@@ -1,0 +1,312 @@
+import AppKit
+import SwiftUI
+
+// `Unhinged` with no arguments runs the menu bar app. With a command it runs the same
+// engine from the terminal, which is how the round trip is tested without a lid.
+let arguments = Array(CommandLine.arguments.dropFirst())
+
+if arguments.isEmpty {
+    UnhingedApp.main()
+} else {
+    setvbuf(stdout, nil, _IOLBF, 0)
+    Task {
+        let code = await CLI.run(arguments)
+        exit(code)
+    }
+    // Not dispatchMain(): that retires the main thread, and SwiftUI rendering needs it.
+    RunLoop.main.run()
+}
+
+enum CLI {
+    static func run(_ args: [String]) async -> Int32 {
+        let config = Config.load()
+        let engine = HandoverEngine(config: config)
+        func value(_ flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+
+        switch args[0] {
+        case "status":
+            print("org:    \(config.org)")
+            print("sprite: \(config.spriteName) (\(await engine.remote.status().rawValue))")
+            if let a = LidAngleSensor().angle() { print("lid:    \(Int(a))°") } else { print("lid:    no sensor") }
+            print("sessions:")
+            for s in ClaudeSessions.live() { print("  \(s.sessionId)  \(s.status.padding(toLength: 6, withPad: " ", startingAt: 0))  \(s.cwd)") }
+            print("hand-overs:")
+            for h in engine.handovers.suffix(10) { print("  \(h.id)  \(h.state.rawValue.padding(toLength: 9, withPad: " ", startingAt: 0))  \(h.title)  \(h.note ?? "")") }
+            return 0
+
+        case "setup":
+            do {
+                try await SpriteRemote.ensureKey()
+                if await engine.remote.keyAuthorized() {
+                    print("Unhinged's SSH key: approved")
+                } else {
+                    print("Approving Unhinged's SSH key (\(Paths.sshKey).pub) for org \(config.org)…")
+                    try await engine.remote.authorizeKey { url, code in
+                        print("Open \(url) and enter code \(code). Waiting up to 2 minutes.")
+                        Task { _ = await Shell.run("/usr/bin/open", [url]) }
+                    }
+                    print("Unhinged's SSH key: approved")
+                }
+                try await engine.remote.ensureExists()
+                print("Sprite \(config.spriteName): \(await engine.remote.status().rawValue)")
+                let claude = await Credentials.readClaude() != nil
+                let gh = await Credentials.githubToken() != nil
+                print("Claude Code login on this Mac: \(claude ? "found" : "missing")")
+                print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the Sprite will not work)")")
+                return claude ? 0 : 2
+            } catch {
+                print("error: \(error.localizedDescription)")
+                return 1
+            }
+
+        case "up":
+            // Only the named session, or every busy one.
+            let sid = value("--session")
+            let targets = ClaudeSessions.live().filter { sid == nil ? $0.isBusy : $0.sessionId == sid }
+            if targets.isEmpty { print("No matching Claude Code session is running."); return 1 }
+            var code: Int32 = 0
+            for s in targets {
+                do {
+                    let h = try await engine.sendAway(s)
+                    print("\(h.id): \(s.title) is on the Sprite. \(h.note ?? "")")
+                } catch {
+                    print("error: \(error.localizedDescription)")
+                    code = 1
+                }
+            }
+            return code
+
+        case "peek":
+            for h in engine.active {
+                let s = await engine.remoteState(h)
+                print("\(h.id)  \(s?.state ?? "unreachable")  \(s?.summary.map { String($0.prefix(300)) } ?? "")")
+            }
+            return 0
+
+        case "down":
+            let id = value("--id")
+            let targets = engine.active.filter { id == nil || $0.id == id }
+            if targets.isEmpty { print("Nothing is on the Sprite."); return 0 }
+            var code: Int32 = 0
+            for h in targets {
+                do {
+                    let r = try await engine.bringBack(h)
+                    print("\(h.id): \(r.message)")
+                    if let s = r.summary { print("Claude's summary: \(s)") }
+                    if args.contains("--resume") { engine.resumeLocally(h) }
+                } catch {
+                    print("error: \(error.localizedDescription)")
+                    code = 1
+                }
+            }
+            return code
+
+        case "render-glyph":
+            // Draws the menu bar mark in both states, enlarged, on a light and a dark bar.
+            let out = args.count > 1 ? args[1] : "glyph.png"
+            return await MainActor.run {
+                let states: [MenuBarGlyph.State] = [.home, .away]
+                let scale: CGFloat = 8, cell = NSSize(width: 18 * scale, height: 18 * scale), pad: CGFloat = 40
+                let size = NSSize(width: pad + (cell.width + pad) * 2, height: (cell.height + pad * 2) * 2)
+                let sheet = NSImage(size: size)
+                sheet.lockFocus()
+                for (row, dark) in [false, true].enumerated() {
+                    let y = CGFloat(1 - row) * (cell.height + pad * 2)
+                    (dark ? NSColor(white: 0.13, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
+                    NSRect(x: 0, y: y, width: size.width, height: cell.height + pad * 2).fill()
+                    for (i, state) in states.enumerated() {
+                        let rect = NSRect(x: pad + CGFloat(i) * (cell.width + pad), y: y + pad, width: cell.width, height: cell.height)
+                        let tinted = NSImage(size: cell)
+                        tinted.lockFocus()
+                        MenuBarGlyph.image(state).draw(in: NSRect(origin: .zero, size: cell))
+                        (dark ? NSColor.white : NSColor.black).set()
+                        NSRect(origin: .zero, size: cell).fill(using: .sourceAtop)
+                        tinted.unlockFocus()
+                        tinted.draw(in: rect)
+                        // True size, beside the enlargement.
+                        let small = NSImage(size: NSSize(width: 18, height: 18))
+                        small.lockFocus()
+                        MenuBarGlyph.image(state).draw(in: NSRect(x: 0, y: 0, width: 18, height: 18))
+                        (dark ? NSColor.white : NSColor.black).set()
+                        NSRect(x: 0, y: 0, width: 18, height: 18).fill(using: .sourceAtop)
+                        small.unlockFocus()
+                        small.draw(in: NSRect(x: rect.maxX + 8, y: rect.minY, width: 18, height: 18))
+                    }
+                }
+                sheet.unlockFocus()
+                guard let tiff = sheet.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return 1 }
+                FileManager.default.createFile(atPath: out, contents: png)
+                print("wrote \(out)")
+                return 0
+            }
+
+        case "render-menu":
+            // Draws the menu to a PNG, for checking the layout without opening the menu bar.
+            let out = args.count > 1 && !args[1].hasPrefix("--") ? args[1] : "menu.png"
+            let demo = args.contains("--demo")
+            let settings = args.contains("--settings")
+            let details = args.contains("--details")
+            let away = args.contains("--away")
+            let idle = args.contains("--idle")
+            let light = args.contains("--light")
+            let customAngle = value("--angle").flatMap(Double.init)
+            // For drawing a consistent story (the launch video): one session name throughout,
+            // how long ago it was sent, and an in-progress message such as "Handing over to the Sprite…".
+            let title = value("--title")
+            let sentAgo = value("--sent").flatMap(Double.init) ?? 240
+            let activity = value("--activity")
+            return await MainActor.run {
+                let app = AppState(startMonitoring: !demo)
+                if demo {
+                    app.config.spriteName = "unhinged-fly-m2"
+                    app.config.org = "personal"
+                    app.angle = customAngle ?? 87
+                    app.spriteStatus = away ? .running : .warm
+                    app.hasClaudeLogin = true
+                    app.keyApproved = true
+                    app.sessions = [
+                        LocalSession(pid: 101, sessionId: "s1", cwd: "\(Paths.home)/Dev/tty7", status: idle ? "idle" : "busy", name: title ?? "tty7-81"),
+                        LocalSession(pid: 102, sessionId: "s2", cwd: "\(Paths.home)/Dev/reel-landing", status: "idle", name: "reel-landing-62"),
+                        LocalSession(pid: 103, sessionId: "s3", cwd: "\(Paths.home)/Dev", status: "idle", name: "dev-c6"),
+                    ]
+                    app.gitRepos = [
+                        "\(Paths.home)/Dev/tty7": true,
+                        "\(Paths.home)/Dev/reel-landing": true,
+                        "\(Paths.home)/Dev": false,
+                    ]
+                    app.lastPresync = ["\(Paths.home)/Dev/tty7": Date().addingTimeInterval(-140)]
+                    var hList = [
+                        Handover(
+                            id: "20261129-222549-48c3", sessionId: "h1", title: "unhinged-testbed-d4",
+                            cwd: "\(Paths.home)/Dev/unhinged-testbed", repoRoot: "\(Paths.home)/Dev/unhinged-testbed",
+                            transcriptDir: "d", treeAtSend: "t", sentAt: Date().addingTimeInterval(-720),
+                            state: .back, note: "3 files updated. Also kept on branch unhinged/20261129-222549-48c3."
+                        ),
+                        Handover(
+                            id: "20261129-221011-9a12", sessionId: "h2", title: "tty7-7a",
+                            cwd: "\(Paths.home)/Dev/tty7", repoRoot: "\(Paths.home)/Dev/tty7",
+                            transcriptDir: "d", treeAtSend: "t", sentAt: Date().addingTimeInterval(-1800),
+                            state: .back, note: "Claude made no file changes."
+                        ),
+                    ]
+                    if away {
+                        hList.append(
+                            Handover(
+                                id: "20261130-003000-7f01", sessionId: "h4", title: title ?? "api-refactor",
+                                cwd: "\(Paths.home)/Dev/api-server", repoRoot: "\(Paths.home)/Dev/api-server",
+                                transcriptDir: "d", treeAtSend: "t", sentAt: Date().addingTimeInterval(-sentAgo),
+                                state: .away, note: "Handed over in 4.2 s"
+                            )
+                        )
+                    }
+                    app.handovers = hList
+                    app.activity = activity
+                } else {
+                    app.angle = customAngle ?? LidAngleSensor().angle()
+                    app.spriteStatus = .running
+                    app.hasClaudeLogin = true
+                    app.keyApproved = true
+                }
+                let bg = light ? Color(white: 0.96) : Color(red: 0.13, green: 0.135, blue: 0.145)
+                let view = MenuView(app: app, showingSettings: settings, showingDetails: details, animateStage: false)
+                    .background(bg)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .environment(\.colorScheme, light ? .light : .dark)
+                _ = NSApplication.shared
+                let hosting = NSHostingView(rootView: view)
+                hosting.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+                let size = hosting.fittingSize
+                hosting.frame = NSRect(origin: .zero, size: size)
+                let win = NSWindow(
+                    contentRect: NSRect(origin: .zero, size: size),
+                    styleMask: [.borderless],
+                    backing: .buffered,
+                    defer: false
+                )
+                win.appearance = hosting.appearance
+                win.isOpaque = false
+                win.backgroundColor = .clear
+                win.contentView = hosting
+                hosting.layoutSubtreeIfNeeded()
+                let scale = Int(value("--scale") ?? "") ?? 2
+                let w = Int(ceil(size.width)), h = Int(ceil(size.height))
+                guard let rep = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: w * scale, pixelsHigh: h * scale,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+                ) else { return 1 }
+                rep.size = size
+                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }
+                FileManager.default.createFile(atPath: out, contents: png)
+                print("wrote \(out)")
+                return 0
+            }
+
+        case "warm":
+            // Refresh the Sprite's copy of one project, as the app does while Claude is busy.
+            guard let cwd = value("--cwd") else { print("usage: Unhinged warm --cwd DIR"); return 64 }
+            let s = LocalSession(pid: 0, sessionId: "", cwd: cwd, status: "busy", name: nil)
+            let t = Date()
+            do {
+                try await engine.presync(s)
+                print(String(format: "warm copy of %@ refreshed in %.1f s", cwd, Date().timeIntervalSince(t)))
+                return 0
+            } catch {
+                print("error: \(error.localizedDescription)")
+                return 1
+            }
+
+        case "check-github":
+            // Ships the logins the way a hand-over does, reaches a GitHub repo over HTTPS and
+            // over an SSH-style URL (rewritten to HTTPS), then takes the logins off again.
+            guard let repo = value("--repo") else { print("usage: Unhinged check-github --repo OWNER/NAME"); return 64 }
+            do {
+                let creds = try await Credentials.gather()
+                guard creds.githubToken != nil else { print("No GitHub token on this Mac."); return 1 }
+                try await engine.remote.installCredentials(creds, handoverID: "check")
+                let d = "~/.unhinged/h/check"
+                let r = await engine.remote.run("""
+                GH_TOKEN="$(cat \(d)/secrets)"; rm -f \(d)/secrets; export GH_TOKEN
+                git ls-remote https://github.com/\(repo).git HEAD >/dev/null 2>&1 && echo "https: ok" || echo "https: FAILED"
+                git ls-remote git@github.com:\(repo).git HEAD >/dev/null 2>&1 && echo "ssh-style URL: ok" || echo "ssh-style URL: FAILED"
+                echo "git identity: $(git config --global user.name) <$(git config --global user.email | sed 's/@.*/@…/')>"
+                """)
+                print(r.trimmed)
+                _ = await engine.remote.collectCredentials(handoverID: "check")
+                print("logins removed from the Sprite")
+                return r.stdout.contains("FAILED") ? 1 : 0
+            } catch {
+                _ = await engine.remote.collectCredentials(handoverID: "check")
+                print("error: \(error.localizedDescription)")
+                return 1
+            }
+
+        case "lid":
+            let sensor = LidAngleSensor()
+            guard sensor.isAvailable else { print("No lid angle sensor on this Mac."); return 1 }
+            for _ in 0..<20 {
+                print("\(Int(sensor.angle() ?? -1))°  clamshell closed: \(clamshellClosed())")
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            return 0
+
+        default:
+            print("""
+            usage: Unhinged                      run the menu bar app
+                   Unhinged status               show the Sprite, sessions and hand-overs
+                   Unhinged setup                create the Sprite, check the logins to send
+                   Unhinged up [--session ID]    hand over busy sessions (or one)
+                   Unhinged peek                 what Claude is doing on the Sprite
+                   Unhinged down [--id ID] [--resume]
+                                                  bring the work back
+                   Unhinged lid                  print the lid angle for 5 seconds
+            """)
+            return 64
+        }
+    }
+}

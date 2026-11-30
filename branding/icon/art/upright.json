@@ -1,0 +1,34 @@
+{
+  "fine": {
+    "size": 1254,
+    "bbox": [
+      97,
+      92,
+      1155,
+      1148
+    ],
+    "lid_inner_x": 120,
+    "lid_outer_x": 97,
+    "lid_top": 92,
+    "base_top": 1080,
+    "base_right": 1155,
+    "lid_height": 988,
+    "base_length": 1058
+  },
+  "bold": {
+    "size": 1254,
+    "bbox": [
+      86,
+      119,
+      1166,
+      1126
+    ],
+    "lid_inner_x": 133,
+    "lid_outer_x": 101,
+    "lid_top": 119,
+    "base_top": 1013,
+    "base_right": 1150,
+    "lid_height": 894,
+    "base_length": 1049
+  }
+}
