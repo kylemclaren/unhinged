@@ -1,8 +1,44 @@
+<div align="center">
+
+<img src="docs/media/icon.png" width="112" height="112" alt="Unhinged icon" />
+
 # Unhinged
 
-Close your MacBook mid-task and Claude Code keeps working on a Sprite. Open it again and the work, and the same conversation, come back.
+**Out to lunch? Your agent isn't.**
+
+Close your MacBook mid-task and your Claude Code session moves to a cloud sandbox, where it keeps working.<br/>
+Open the lid, and the work and the same conversation come back.
+
+<a href="https://github.com/kylemclaren/unhinged/releases/latest"><img src="https://img.shields.io/github/v/release/kylemclaren/unhinged?display_name=tag&color=2e2016&label=release" alt="Latest release" /></a>
+<a href="https://github.com/kylemclaren/unhinged/actions/workflows/release.yml"><img src="https://github.com/kylemclaren/unhinged/actions/workflows/release.yml/badge.svg" alt="Release build" /></a>
+<img src="https://img.shields.io/badge/macOS%2014%2B-MacBook-000000?logo=apple&logoColor=white" alt="macOS 14 or later, on a MacBook" />
+<img src="https://img.shields.io/badge/Claude%20Code-d77757" alt="Claude Code" />
+
+<br/><br/>
+
+<a href="https://unhinged-media.fly.storage.tigris.dev/film/unhinged-launch.mp4"><img src="docs/media/film-strip.jpg" width="820" alt="Stills from the Unhinged film: the lid closes, the agent works on in the cloud, and the finished session is back on the Mac" /></a>
+
+<sub><a href="https://unhinged-media.fly.storage.tigris.dev/film/unhinged-launch.mp4">Watch the 30-second film</a> · <a href="https://unhinged-landing.fly.dev">unhinged-landing.fly.dev</a></sub>
+
+</div>
+
+---
 
 Unhinged is a macOS menu bar app. It targets Sprites 2 only and uses nothing but SSH: the control plane at `ORG@sprites.dev` and the inside of the Sprite at `NAME--CLUSTER--ORG@sprites.dev`.
+
+## Install
+
+```sh
+brew install --cask kylemclaren/tap/unhinged
+```
+
+Or download `Unhinged-<version>.dmg` from the [latest release](https://github.com/kylemclaren/unhinged/releases/latest) and drag Unhinged to Applications. Each release lists its SHA-256.
+
+Releases aren't notarised yet, so macOS refuses to open the app at first. After installing, clear the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Unhinged.app
+```
 
 ## How it works
 
@@ -23,7 +59,7 @@ Unhinged is a macOS menu bar app. It targets Sprites 2 only and uses nothing but
 ## Setup
 
 1. Register your SSH key with Sprites (the `sprite` CLI login does this) and check `ssh ORG@sprites.dev sprite list` works.
-2. Build the app with `./scripts/bundle.sh` and open `build/Unhinged.app`.
+2. Install the app (see [Install](#install)), or build it yourself with `./scripts/bundle.sh` and open `build/Unhinged.app`.
 3. The first run makes one Sprite for this Mac, named `unhinged-<hostname>`. There is nothing to sign in to there: your Mac's Claude Code and GitHub logins go with each hand-over and come back off afterwards.
 
 Settings are in `~/.unhinged/config.json`, hand-overs in `~/.unhinged/handovers.json`, and the log in `~/.unhinged/unhinged.log`.
