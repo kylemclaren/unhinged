@@ -13,6 +13,7 @@ Open the lid, and the work and the same conversation come back.
 <a href="https://github.com/kylemclaren/unhinged/actions/workflows/release.yml"><img src="https://github.com/kylemclaren/unhinged/actions/workflows/release.yml/badge.svg" alt="Release build" /></a>
 <img src="https://img.shields.io/badge/macOS%2014%2B-MacBook-000000?logo=apple&logoColor=white" alt="macOS 14 or later, on a MacBook" />
 <img src="https://img.shields.io/badge/Claude%20Code-d77757" alt="Claude Code" />
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6b5a4a" alt="MIT license" /></a>
 
 <br/><br/>
 
@@ -85,3 +86,7 @@ The same binary drives the engine from a terminal, which is how the round trip i
 - The Sprite runs Linux, so Mac-only builds (Xcode) can be edited there but not built.
 - Commits Claude makes on the Sprite are unsigned: a signing key in an SSH agent (such as 1Password) can't be reached while the Mac sleeps.
 - One Sprite per Mac means two projects with the same path share the Sprite's copy.
+
+## License
+
+[MIT](LICENSE). The menu bar glyph is ProIcons' "angle", also MIT ([ThirdParty/ProIcons-LICENSE.txt](ThirdParty/ProIcons-LICENSE.txt)).
