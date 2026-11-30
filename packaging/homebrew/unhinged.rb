@@ -3,7 +3,7 @@
 # workflow's summary (or SHA256SUMS.txt) and commit it to the tap.
 cask "unhinged" do
   version "0.1.0"
-  sha256 "REPLACE_WITH_SHA256_FROM_THE_RELEASE"
+  sha256 "adbaccf6fe551840e405357864bf8e22238a32b0b27525380353fa6ec0c761be"
 
   url "https://github.com/kylemclaren/unhinged/releases/download/v#{version}/Unhinged-#{version}.dmg",
       verified: "github.com/kylemclaren/unhinged/"
