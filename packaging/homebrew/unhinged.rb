@@ -8,15 +8,15 @@ cask "unhinged" do
   url "https://github.com/kylemclaren/unhinged/releases/download/v#{version}/Unhinged-#{version}.dmg",
       verified: "github.com/kylemclaren/unhinged/"
   name "Unhinged"
-  desc "Hands your coding agent's session to a cloud sandbox when you close your MacBook's lid"
-  homepage "https://unhinged.dev"
+  desc "Moves your coding agent's session to a cloud sandbox when the lid closes"
+  homepage "https://unhinged-landing.fly.dev/"
 
   livecheck do
     url :url
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Unhinged.app"
 
