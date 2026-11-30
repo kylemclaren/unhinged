@@ -5,8 +5,7 @@ cask "unhinged" do
   version "0.1.0"
   sha256 "adbaccf6fe551840e405357864bf8e22238a32b0b27525380353fa6ec0c761be"
 
-  url "https://github.com/kylemclaren/unhinged/releases/download/v#{version}/Unhinged-#{version}.dmg",
-      verified: "github.com/kylemclaren/unhinged/"
+  url "https://github.com/kylemclaren/unhinged/releases/download/v#{version}/Unhinged-#{version}.dmg"
   name "Unhinged"
   desc "Moves your coding agent's session to a cloud sandbox when the lid closes"
   homepage "https://unhinged-landing.fly.dev/"
