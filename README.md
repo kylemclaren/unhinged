@@ -19,7 +19,7 @@ Open the lid, and the work and the same conversation come back.
 
 <a href="https://unhinged-media.fly.storage.tigris.dev/film/unhinged-launch.mp4"><img src="docs/media/film-strip.jpg" width="820" alt="Stills from the Unhinged film: the lid closes, the agent works on in the cloud, and the finished session is back on the Mac" /></a>
 
-<sub><a href="https://unhinged-media.fly.storage.tigris.dev/film/unhinged-launch.mp4">Watch the 30-second film</a> · <a href="https://unhinged-landing.fly.dev">unhinged-landing.fly.dev</a></sub>
+<sub><a href="https://unhinged-media.fly.storage.tigris.dev/film/unhinged-launch.mp4">Watch the 30-second film</a> · <a href="https://unhinged.fly.dev">unhinged.fly.dev</a></sub>
 
 </div>
 

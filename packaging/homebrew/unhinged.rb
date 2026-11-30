@@ -8,7 +8,7 @@ cask "unhinged" do
   url "https://github.com/kylemclaren/unhinged/releases/download/v#{version}/Unhinged-#{version}.dmg"
   name "Unhinged"
   desc "Moves your coding agent's session to a cloud sandbox when the lid closes"
-  homepage "https://unhinged-landing.fly.dev/"
+  homepage "https://unhinged.fly.dev/"
 
   livecheck do
     url :url
