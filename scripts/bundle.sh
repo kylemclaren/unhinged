@@ -23,15 +23,18 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Unhinged"
 # The app icon, twice over:
 #   Assets.car    the layered icon (Resources/AppIcon.icon) that macOS 26 draws crisply,
-#                 with its own dark appearance. Compiled here by Xcode's actool.
+#                 with its own dark appearance. Compiled here by Xcode's actool, which
+#                 needs Xcode 26 running on macOS 26. Elsewhere (a macos-15 CI runner,
+#                 where actool crashes) the copy compiled earlier, Resources/AppIcon.car,
+#                 is used instead. After changing the icon, refresh that copy:
+#                   cp build/Unhinged.app/Contents/Resources/Assets.car Resources/AppIcon.car
 #   AppIcon.icns  the flat icon for older macOS. Rebuild it with branding/icon/icns.sh.
-if xcrun --find actool >/dev/null 2>&1; then
-  xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" \
+if ! { xcrun --find actool >/dev/null 2>&1 && xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" \
     --app-icon AppIcon --include-all-app-icons --platform macosx --target-device mac \
     --minimum-deployment-target 14.0 --enable-on-demand-resources NO --development-region en \
-    --output-partial-info-plist "$(mktemp)" --errors --warnings >/dev/null
-else
-  echo "actool not found: building without the layered icon" >&2
+    --output-partial-info-plist "$(mktemp)" --errors --warnings >/dev/null 2>&1; }; then
+  echo "actool couldn't compile the layered icon here: using Resources/AppIcon.car" >&2
+  cp Resources/AppIcon.car "$APP/Contents/Resources/Assets.car"
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
