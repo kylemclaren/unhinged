@@ -16,18 +16,30 @@ struct UnhingedApp: App {
 
 /// The menu bar icon. While work is away its spinner turns; at home it is a still image and
 /// nothing redraws.
+///
+/// The spinner steps on a plain loop, ten times a second. Not a TimelineView: a periodic
+/// schedule made in `body` restarts at every redraw, and in a menu bar label that redraws
+/// without pause and starves the main thread (the menu, the lid and the hand-over with it).
 struct MenuBarLabel: View {
     let state: MenuBarGlyph.State
+    @State private var phase = 0
 
     var body: some View {
-        if state == .away {
-            TimelineView(.periodic(from: .now, by: MenuBarGlyph.spinnerStep)) { context in
-                Image(nsImage: MenuBarGlyph.image(.away, phase: MenuBarGlyph.phase(at: context.date)))
+        Group {
+            if state == .away {
+                Image(nsImage: MenuBarGlyph.image(.away, phase: phase))
+                    .accessibilityLabel("Unhinged, work in the sandbox")
+            } else {
+                Image(nsImage: MenuBarGlyph.image(.home))
+                    .accessibilityLabel("Unhinged")
             }
-            .accessibilityLabel("Unhinged, work on the Sprite")
-        } else {
-            Image(nsImage: MenuBarGlyph.image(.home))
-                .accessibilityLabel("Unhinged")
+        }
+        .task(id: state) {
+            guard state == .away else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(MenuBarGlyph.spinnerStep))
+                phase = (phase + 1) % MenuBarGlyph.spinnerSteps
+            }
         }
     }
 }
@@ -289,7 +301,7 @@ struct MenuView: View {
                 color: spriteColor,
                 glowing: app.spriteStatus == .running
             )
-            Text(app.config.spriteName)
+            Text(app.sandboxName)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(.primary.opacity(0.9))
                 .lineLimit(1)
@@ -330,7 +342,7 @@ struct MenuView: View {
 
     private var awaySection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "On the Sprite", count: app.away.count) {
+            SectionHeader(title: "In the sandbox", count: app.away.count) {
                 if app.away.count > 1 {
                     MiniActionButton(
                         title: "Bring all",
@@ -549,7 +561,7 @@ private struct StageCard: View {
             return finished ? "Finished in the cloud" : "Working in the cloud"
         case .armed(let triggered, let warming):
             if triggered { return "Handing off…" }
-            if warming { return "Waking the Sprite…" }
+            if warming { return "Waking the sandbox…" }
             return "Ready for liftoff"
         case .paused:
             return "Hand-over paused"
@@ -574,7 +586,7 @@ private struct StageCard: View {
                     ? "\(first.title) is ready to come back"
                     : "\(first.title) · sent \(relativeTime(since: first.sentAt))"
             }
-            return "\(app.away.count) sessions on your Sprite"
+            return "\(app.away.count) sessions in your sandbox"
         case .armed:
             let busy = app.eligibleBusySessions
             if busy.count == 1, let first = busy.first {
@@ -1312,7 +1324,7 @@ private struct SessionRow: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help("Hand over \(session.title) to the Sprite now")
+                .help("Hand over \(session.title) to the sandbox now")
                 .opacity(showSend ? 1 : 0)
                 .allowsHitTesting(showSend)
             }
@@ -1483,7 +1495,7 @@ private struct ParsedHandoverNote {
             return ParsedHandoverNote(summary: String(note[..<range.lowerBound]), shortBranch: shortBranch)
         }
         if note.hasPrefix("You edited the project meanwhile") {
-            return ParsedHandoverNote(summary: "Local edits kept · Sprite work on branch", shortBranch: shortBranch)
+            return ParsedHandoverNote(summary: "Local edits kept · Sandbox work on branch", shortBranch: shortBranch)
         }
         if note.hasPrefix("Claude's changes are on branch") {
             return ParsedHandoverNote(summary: "Patch conflict · saved on branch", shortBranch: shortBranch)

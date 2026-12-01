@@ -2,7 +2,7 @@ import AppKit
 
 /// The menu bar mark: the "angle" icon from ProIcons (https://github.com/ProCode-Software/proicons),
 /// MIT licence, copyright (c) 2025 ProCode. See ThirdParty/ProIcons-LICENSE.txt.
-/// It stands for the lid's angle. While work is on the Sprite, a small activity spinner turns
+/// It stands for the lid's angle. While work is in the sandbox, a small activity spinner turns
 /// in the icon's open corner: eight spokes fading round, stepped by `phase`.
 /// It is a template image, so macOS tints it for light and dark menu bars.
 enum MenuBarGlyph {

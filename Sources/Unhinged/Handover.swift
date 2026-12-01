@@ -64,7 +64,7 @@ enum Log {
 }
 
 struct Unreachable: LocalizedError {
-    var errorDescription: String? { "Could not reach the Sprite yet." }
+    var errorDescription: String? { "Could not reach the sandbox yet." }
 }
 
 /// What came back from the Sprite.
@@ -142,7 +142,7 @@ final class HandoverEngine: @unchecked Sendable {
 
         // Your logins go with the work. Read them first: if they are missing, nothing has been stopped.
         let creds = try await Credentials.gather()
-        if creds.githubToken == nil { step("no GitHub token found; git push from the Sprite will not work") }
+        if creds.githubToken == nil { step("no GitHub token found; git push from the sandbox will not work") }
 
         // Warm up the SSH connection while Claude stops.
         async let warm = remote.run("true")
@@ -161,7 +161,7 @@ final class HandoverEngine: @unchecked Sendable {
 
         do {
             let w = await warm
-            guard w.ok else { throw LidError("Could not reach the Sprite: \(w.errorLine)") }
+            guard w.ok else { throw LidError("Could not reach the sandbox: \(w.errorLine)") }
             step("connected")
             try await remote.prepare(repoRoot: root, transcriptDir: tdir)
             step("prepared")
@@ -193,12 +193,15 @@ final class HandoverEngine: @unchecked Sendable {
             head -c \(list.count) | sort > /tmp/lid-want.$$ && comm -23 /tmp/lid-have.$$ /tmp/lid-want.$$ | while IFS= read -r f; do rm -f -- "$f"; done; \
             rm -f /tmp/lid-have.$$ /tmp/lid-want.$$; \
             mkdir -p ~/.unhinged/h/\(h.id) && \
-            setsid nohup ~/.unhinged/runner.sh \(h.id) \(Shell.q(root)) \(Shell.q(s.cwd)) \(s.sessionId) \(Shell.q(config.permissionMode)) \
-              > ~/.unhinged/h/\(h.id)/runner.log 2>&1 < /dev/null & echo started
+            ( setsid nohup ~/.unhinged/runner.sh \(h.id) \(Shell.q(root)) \(Shell.q(s.cwd)) \(s.sessionId) \(Shell.q(config.permissionMode)) \
+              > ~/.unhinged/h/\(h.id)/runner.log 2>&1 < /dev/null & ) && echo started
             """
+            // The runner goes into a subshell that exits at once, so nothing here keeps this
+            // SSH session's output open. Standard OpenSSH (boat.dev) waits for every holder to
+            // let go before the command returns; Sprites didn't, which hid the problem.
             r = await remote.run(start, stdin: list)
-            guard r.ok, r.trimmed.hasSuffix("started") else { throw LidError("Could not start Claude on the Sprite: \(r.errorLine)") }
-            step("Claude started on the Sprite")
+            guard r.ok, r.trimmed.hasSuffix("started") else { throw LidError("Could not start Claude in the sandbox: \(r.errorLine)") }
+            step("Claude started in the sandbox")
 
             h.state = .away
             h.note = String(format: "Handed over in %.1f s", Date().timeIntervalSince(t0))
@@ -246,21 +249,21 @@ final class HandoverEngine: @unchecked Sendable {
     /// holds the one that went up, the refreshed one replaces it in the Keychain.
     private func reclaimCredentials(_ h: Handover, step: (String) -> Void) async {
         guard let back = await remote.collectCredentials(handoverID: h.id) else {
-            step("logins removed from the Sprite")
+            step("logins removed from the sandbox")
             return
         }
         let backHash = Credentials.hash(back)
         guard backHash != h.claudeLoginHash else {
-            step("logins removed from the Sprite (Claude's was unchanged)")
+            step("logins removed from the sandbox (Claude's was unchanged)")
             return
         }
         let macHash = await Credentials.readClaude().map(Credentials.hash)
         if macHash == h.claudeLoginHash {
             step(Credentials.writeClaude(back)
-                 ? "Claude refreshed its login on the Sprite; saved it to the Keychain"
-                 : "Claude refreshed its login on the Sprite, but the Keychain refused the update")
+                 ? "Claude refreshed its login in the sandbox; saved it to the Keychain"
+                 : "Claude refreshed its login in the sandbox, but the Keychain refused the update")
         } else {
-            step("logins removed from the Sprite (the Mac's own login is newer, kept it)")
+            step("logins removed from the sandbox (the Mac's own login is newer, kept it)")
         }
     }
 
@@ -304,7 +307,7 @@ final class HandoverEngine: @unchecked Sendable {
 
         do {
             // 1. Stop Claude on the Sprite if it is still working, and let the runner commit.
-            step("Sprite says \(rs.state)")
+            step("Sandbox says \(rs.state)")
             if rs.state == "running" || rs.state == "starting" {
                 _ = await remote.run("kill -TERM $(cat ~/.unhinged/h/\(h.id)/pid) 2>/dev/null; true")
                 let deadline = Date().addingTimeInterval(45)
@@ -313,16 +316,16 @@ final class HandoverEngine: @unchecked Sendable {
                     if let s = await remoteState(h) { rs = s }
                     if rs.state == "done" || rs.state == "failed" { break }
                 }
-                step("Claude stopped on the Sprite (\(rs.state))")
+                step("Claude stopped in the sandbox (\(rs.state))")
             }
             // Once Claude has stopped there, its logins come off the Sprite, whatever happens next.
             if rs.state == "done" || rs.state == "failed" || rs.state == "missing" {
                 await reclaimCredentials(h, step: step)
             }
             if rs.state == "failed" || rs.state == "missing" {
-                throw LidError(rs.error ?? "The Sprite has no record of this hand-over.")
+                throw LidError(rs.error ?? "The sandbox has no record of this hand-over.")
             }
-            guard rs.state == "done" else { throw LidError("Claude on the Sprite did not stop in time.") }
+            guard rs.state == "done" else { throw LidError("Claude in the sandbox did not stop in time.") }
 
             // 2. Claude's work comes back on its own branch. Your branches are not touched.
             let fetch = await Git.run(["fetch", "-q", "--no-tags", remote.gitURL(repoRoot: h.repoRoot),

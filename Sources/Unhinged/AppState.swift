@@ -166,7 +166,7 @@ final class AppState: ObservableObject {
         let targets = ClaudeSessions.live().filter { sessionId == nil ? $0.isBusy : $0.sessionId == sessionId }
         guard !targets.isEmpty else { return }
         upTask = Task {
-            activity = "Handing over to the Sprite…"
+            activity = "Handing over to the sandbox…"
             await presyncTask?.value
             for s in targets {
                 guard await Git.toplevel(s.cwd) != nil else {
@@ -177,7 +177,7 @@ final class AppState: ObservableObject {
                 }
                 do {
                     let h = try await engine.sendAway(s)
-                    notify("\(s.title) is on the Sprite", h.note ?? "Claude keeps working while the lid is shut.")
+                    notify("\(s.title) is in the sandbox", h.note ?? "Claude keeps working while the lid is shut.")
                 } catch {
                     lastError = error.localizedDescription
                     notify("Could not hand over \(s.title)", error.localizedDescription)
@@ -229,7 +229,7 @@ final class AppState: ObservableObject {
                         if config.resumeOnReturn { engine.resumeLocally(h) }
                         break
                     } catch is Unreachable {
-                        Log.write("[\(h.title)] Sprite not reachable yet (try \(attempt))")
+                        Log.write("[\(h.title)] Sandbox not reachable yet (try \(attempt))")
                         try? await Task.sleep(nanoseconds: 4_000_000_000)
                     } catch {
                         lastError = error.localizedDescription
@@ -260,7 +260,7 @@ final class AppState: ObservableObject {
                     if config.resumeOnReturn { engine.resumeLocally(h) }
                     break
                 } catch is Unreachable {
-                    Log.write("[\(h.title)] Sprite not reachable yet (try \(attempt))")
+                    Log.write("[\(h.title)] Sandbox not reachable yet (try \(attempt))")
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                 } catch {
                     lastError = error.localizedDescription
@@ -288,7 +288,7 @@ final class AppState: ObservableObject {
                     peekSummaries[h.id] = "Remote state: \(rs.state)"
                 }
             } else {
-                peekSummaries[h.id] = "Sprite is unreachable right now."
+                peekSummaries[h.id] = "The sandbox is unreachable right now."
             }
             peekingID = nil
         }

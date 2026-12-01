@@ -85,7 +85,7 @@ enum CLI {
                 let claude = await Credentials.readClaude() != nil
                 let gh = await Credentials.githubToken() != nil
                 print("Claude Code login on this Mac: \(claude ? "found" : "missing")")
-                print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the Sprite will not work)")")
+                print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the sandbox will not work)")")
                 return claude ? 0 : 2
             } catch {
                 print("error: \(error.localizedDescription)")
@@ -101,7 +101,7 @@ enum CLI {
             for s in targets {
                 do {
                     let h = try await engine.sendAway(s)
-                    print("\(h.id): \(s.title) is on the Sprite. \(h.note ?? "")")
+                    print("\(h.id): \(s.title) is in the sandbox. \(h.note ?? "")")
                 } catch {
                     print("error: \(error.localizedDescription)")
                     code = 1
@@ -119,7 +119,7 @@ enum CLI {
         case "down":
             let id = value("--id")
             let targets = engine.active.filter { id == nil || $0.id == id }
-            if targets.isEmpty { print("Nothing is on the Sprite."); return 0 }
+            if targets.isEmpty { print("Nothing is in the sandbox."); return 0 }
             var code: Int32 = 0
             for h in targets {
                 do {
@@ -185,7 +185,7 @@ enum CLI {
             let light = args.contains("--light")
             let customAngle = value("--angle").flatMap(Double.init)
             // For drawing a consistent story (the launch video): one session name throughout,
-            // how long ago it was sent, and an in-progress message such as "Handing over to the Sprite…".
+            // how long ago it was sent, and an in-progress message such as "Handing over to the sandbox…".
             let title = value("--title")
             let sentAgo = value("--sent").flatMap(Double.init) ?? 240
             let activity = value("--activity")
@@ -373,7 +373,7 @@ enum CLI {
                 """)
                 print(r.trimmed)
                 _ = await engine.remote.collectCredentials(handoverID: "check")
-                print("logins removed from the Sprite")
+                print("logins removed from the sandbox")
                 return r.stdout.contains("FAILED") ? 1 : 0
             } catch {
                 _ = await engine.remote.collectCredentials(handoverID: "check")

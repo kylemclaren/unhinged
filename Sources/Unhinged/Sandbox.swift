@@ -81,6 +81,16 @@ extension Config {
     }
 }
 
+extension AppState {
+    /// The sandbox's name for the menu: the Sprite's name, or boat.dev's sandbox id.
+    var sandboxName: String {
+        switch config.sandboxProvider {
+        case .sprites: return config.spriteName
+        case .boat: return BoatState.load()?.sandboxId ?? "boat.dev sandbox"
+        }
+    }
+}
+
 // MARK: - The mark, for the menu
 
 extension SandboxProvider {

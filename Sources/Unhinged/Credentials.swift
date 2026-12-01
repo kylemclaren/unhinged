@@ -121,7 +121,7 @@ extension SandboxRemote {
         payload.append(c.claude)
         let r = await run(cmd, stdin: payload)
         guard r.ok, r.trimmed.hasSuffix("ok") else {
-            throw LidError("Could not put your logins on the Sprite: \(r.errorLine)")
+            throw LidError("Could not put your logins in the sandbox: \(r.errorLine)")
         }
     }
 

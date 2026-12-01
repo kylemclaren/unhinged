@@ -41,13 +41,13 @@ finish() {
 
 G() { git -c user.name=Unhinged -c user.email=unhinged@localhost -c commit.gpgsign=false "$@"; }
 
-cd "$ROOT" || { echo "project folder missing on the Sprite" > "$D/error"; echo failed > "$D/state"; finish; exit 1; }
+cd "$ROOT" || { echo "project folder missing in the sandbox" > "$D/error"; echo failed > "$D/state"; finish; exit 1; }
 G checkout -q -B "unhinged/$ID" || { echo "git checkout failed" > "$D/error"; echo failed > "$D/state"; finish; exit 1; }
 G add -A
 G commit -q --allow-empty --no-verify -m "Unhinged: the work as it left the Mac"
 G rev-parse HEAD > "$D/base"
 
-PROMPT="Your Claude Code session just moved from the user's Mac to a cloud Sprite, because they closed their laptop. Carry on with the task you were working on, from exactly where you left off. The user is away, so do not stop to ask questions: make sensible choices and say what you chose. Unhinged has put this copy on branch unhinged/$ID, with one snapshot commit of the work as it left the Mac; that is expected and the user's own branches are untouched, so do not mention it or change git history unless the task asks. When the task is done, finish with a short summary of what you did while they were away."
+PROMPT="Your Claude Code session just moved from the user's Mac to a cloud sandbox, because they closed their laptop. Carry on with the task you were working on, from exactly where you left off. The user is away, so do not stop to ask questions: make sensible choices and say what you chose. Unhinged has put this copy on branch unhinged/$ID, with one snapshot commit of the work as it left the Mac; that is expected and the user's own branches are untouched, so do not mention it or change git history unless the task asks. When the task is done, finish with a short summary of what you did while they were away."
 
 cd "$CWD" || cd "$ROOT"
 echo running > "$D/state"
