@@ -1339,6 +1339,13 @@ private struct SessionRow: View {
                         .foregroundStyle(ineligible ? .secondary : .primary)
                         .lineLimit(1)
 
+                    if session.isDesktop {
+                        Image(systemName: "macwindow")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.tertiary)
+                            .help("A Claude desktop app session. It reopens there when the work is back.")
+                    }
+
                     if let warmed = lastWarmed, !ineligible {
                         Image(systemName: "checkmark.icloud")
                             .font(.system(size: 10))

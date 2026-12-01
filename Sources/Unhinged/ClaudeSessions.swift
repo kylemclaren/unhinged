@@ -1,13 +1,17 @@
 import Foundation
 
-/// A Claude Code CLI session running on this Mac, from ~/.claude/sessions/<pid>.json.
+/// A Claude Code session running on this Mac, from ~/.claude/sessions/<pid>.json: one in a
+/// terminal, or one in the Claude desktop app (the same claude underneath, run by the app).
 struct LocalSession: Identifiable, Equatable {
     let pid: Int32
     let sessionId: String
     let cwd: String
     let status: String
     let name: String?
+    /// The Claude desktop app's own id for the session (local_…), when it runs there.
+    var hostSessionId: String? = nil
     var id: String { sessionId }
+    var isDesktop: Bool { hostSessionId != nil }
 
     /// Mid-task. "idle" means Claude is waiting for you, so there is nothing to carry on with.
     var isBusy: Bool { status != "idle" }
@@ -15,7 +19,11 @@ struct LocalSession: Identifiable, Equatable {
 }
 
 enum ClaudeSessions {
-    /// Live CLI sessions. Desktop-app and IDE sessions are left alone.
+    /// Live sessions in a terminal or in the Claude desktop app. IDE sessions are left alone.
+    ///
+    /// A desktop session is the same claude, run by the app over stdin and stdout. Stopping
+    /// it is safe: the app doesn't restart it by itself, and when you next use the session
+    /// it resumes from the transcript on disk, so it sees what the sandbox added.
     static func live() -> [LocalSession] {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: Paths.claudeSessions) else { return [] }
@@ -27,12 +35,17 @@ enum ClaudeSessions {
                   let pid = (o["pid"] as? NSNumber)?.int32Value,
                   let sid = o["sessionId"] as? String,
                   let cwd = o["cwd"] as? String,
-                  (o["entrypoint"] as? String) == "cli",
+                  let entry = o["entrypoint"] as? String,
+                  entry == "cli" || entry == "claude-desktop",
                   isAlive(pid) else { continue }
+            // A desktop session without the app's id couldn't be reopened there: skip it.
+            let host = o["hostSessionId"] as? String
+            if entry == "claude-desktop" && host == nil { continue }
             out.append(LocalSession(
                 pid: pid, sessionId: sid, cwd: cwd,
                 status: o["status"] as? String ?? "unknown",
-                name: o["name"] as? String))
+                name: o["name"] as? String,
+                hostSessionId: entry == "claude-desktop" ? host : nil))
         }
         return out.sorted { $0.cwd < $1.cwd }
     }
