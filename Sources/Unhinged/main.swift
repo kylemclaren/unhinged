@@ -415,36 +415,45 @@ enum CLI {
                 }
 
                 let view = UpdateWindowView(updater: controller, animate: false)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(light ? 0.12 : 0.14), lineWidth: 0.5)
-                    )
                     .environment(\.colorScheme, light ? .light : .dark)
                 _ = NSApplication.shared
+                let probe = NSHostingView(rootView: view)
+                probe.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+                let size = NSSize(width: 392, height: max(220, ceil(probe.fittingSize.height)))
+
                 let hosting = NSHostingView(rootView: view)
-                hosting.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
-                let size = hosting.fittingSize
+                hosting.appearance = probe.appearance
+                hosting.sizingOptions = []
+                hosting.safeAreaRegions = []
+                hosting.translatesAutoresizingMaskIntoConstraints = true
+                hosting.autoresizingMask = [.width, .height]
                 hosting.frame = NSRect(origin: .zero, size: size)
+
                 let win = NSWindow(
                     contentRect: NSRect(origin: .zero, size: size),
-                    styleMask: [.borderless],
+                    styleMask: [.titled, .closable, .fullSizeContentView],
                     backing: .buffered,
                     defer: false
                 )
                 win.appearance = hosting.appearance
-                win.isOpaque = false
-                win.backgroundColor = .clear
+                win.titlebarAppearsTransparent = true
+                win.titleVisibility = .hidden
+                win.standardWindowButton(.miniaturizeButton)?.isHidden = true
+                win.standardWindowButton(.zoomButton)?.isHidden = true
                 win.contentView = hosting
+                win.layoutIfNeeded()
                 hosting.layoutSubtreeIfNeeded()
-                let w = Int(ceil(size.width)), h = Int(ceil(size.height))
+
+                let targetView = win.contentView?.superview ?? hosting
+                let bounds = targetView.bounds
+                let w = Int(ceil(bounds.width)), h = Int(ceil(bounds.height))
                 guard let rep = NSBitmapImageRep(
                     bitmapDataPlanes: nil, pixelsWide: w * 2, pixelsHigh: h * 2,
                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
                 ) else { return 1 }
-                rep.size = size
-                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                rep.size = bounds.size
+                targetView.cacheDisplay(in: bounds, to: rep)
                 guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }
                 FileManager.default.createFile(atPath: out, contents: png)
                 print("wrote \(out)")
