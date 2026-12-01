@@ -16,11 +16,26 @@ let agentSetupPrompt = "Set me up with Unhinged on this Mac. Read https://unhing
 extension AppState {
     /// The four steps that must pass before a hand-over can work.
     var setupRequiredDone: Bool {
-        hasClaudeLogin == true && !config.org.isEmpty && keyApproved == true && sandboxReady
+        hasClaudeLogin == true && accountReady && keyApproved == true && sandboxReady
     }
 
     var setupRequiredCount: Int {
-        [hasClaudeLogin == true, !config.org.isEmpty, keyApproved == true, sandboxReady].filter { $0 }.count
+        [hasClaudeLogin == true, accountReady, keyApproved == true, sandboxReady].filter { $0 }.count
+    }
+
+    /// The sandboxes this Mac has an account for: Sprites with an org, boat.dev with a key.
+    var configuredProviders: [SandboxProvider] {
+        SandboxProvider.allCases.filter { p in
+            switch p {
+            case .sprites: return !config.org.isEmpty
+            case .boat: return hasBoatKey == true
+            }
+        }
+    }
+
+    /// Sprites: an org from the sprite CLI. boat.dev: an API key in the Keychain.
+    var accountReady: Bool {
+        config.sandboxProvider == .boat ? hasBoatKey == true : !config.org.isEmpty
     }
 
     var sandboxReady: Bool {
@@ -31,11 +46,13 @@ extension AppState {
     func refreshSetup() async {
         claudeInstalled = await Shell.run("/bin/zsh", ["-lc", "command -v claude"], timeout: 10).ok
         hasClaudeLogin = await Credentials.readClaude() != nil
-        if config.org.isEmpty, let org = Config.defaultOrg(), !org.isEmpty {
+        if config.sandboxProvider == .sprites, config.org.isEmpty, let org = Config.defaultOrg(), !org.isEmpty {
             updateConfig { $0.org = org }
         }
         await checkSprite()
         hasGitHubToken = await Credentials.githubToken() != nil
+        // Checked whichever sandbox is in use, so the menu's switcher knows what's set up.
+        hasBoatKey = await BoatKey.read() != nil
         if Bundle.main.bundleIdentifier != nil {
             let settings = await UNUserNotificationCenter.current().notificationSettings()
             notificationsAllowed = settings.authorizationStatus == .authorized
@@ -112,7 +129,11 @@ struct SetupPane: View {
     /// False for offscreen renders: no checks, so nothing touches the real config.
     var live = true
     @State private var orgDraft = ""
+    @State private var keyDraft = ""
+    @State private var keyState: KeyState = .idle
     @State private var copied: String?
+
+    enum KeyState: Equatable { case idle, checking, rejected }
 
     init(app: AppState, byHand: Bool = false, live: Bool = true) {
         self.app = app
@@ -129,6 +150,8 @@ struct SetupPane: View {
             } else if !byHand {
                 agentCard
             }
+
+            providerPicker
 
             VStack(spacing: 0) {
                 claudeRow
@@ -192,7 +215,9 @@ struct SetupPane: View {
                 Text("Let Claude Code set you up")
                     .font(.system(size: 12.5, weight: .semibold))
             }
-            Text("It opens in a terminal, checks this Mac and connects your sandbox. Approve this Mac in the browser when it asks.")
+            Text(app.config.sandboxProvider == .boat
+                 ? "It opens in a terminal and checks this Mac. Paste your boat.dev key below, and the sandbox is made for you."
+                 : "It opens in a terminal, checks this Mac and connects your sandbox. Approve this Mac in the browser when it asks.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -246,6 +271,20 @@ struct SetupPane: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.green.opacity(0.09)))
     }
 
+    private var providerPicker: some View {
+        HStack(spacing: 8) {
+            Text("Sandbox")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+            Picker("", selection: Binding(get: { app.config.sandboxProvider }, set: { app.setProvider($0) })) {
+                ForEach(SandboxProvider.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+        }
+    }
+
     private var footer: some View {
         HStack {
             if !app.setupRequiredDone {
@@ -281,7 +320,50 @@ struct SetupPane: View {
         }
     }
 
-    private var accountRow: some View {
+    @ViewBuilder private var accountRow: some View {
+        if app.config.sandboxProvider == .boat {
+            boatAccountRow
+        } else {
+            spritesAccountRow
+        }
+    }
+
+    private var boatAccountRow: some View {
+        SetupRow(
+            status: app.hasBoatKey == true ? .done : keyState == .checking ? .working : .todo,
+            title: "boat.dev account",
+            detail: app.hasBoatKey == true ? "API key saved in your Keychain"
+                : keyState == .rejected ? "boat.dev didn't accept that key"
+                : "Paste an API key from boat.dev"
+        ) {
+            if app.hasBoatKey != true {
+                Button("Get a key") { open("https://boat.dev") }
+            }
+        } below: {
+            if app.hasBoatKey != true {
+                HStack(spacing: 5) {
+                    SecureField("boat_…", text: $keyDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(saveKey)
+                    Button("Save", action: saveKey)
+                        .disabled(!keyDraft.trimmingCharacters(in: .whitespaces).hasPrefix("boat_") || keyState == .checking)
+                }
+                .controlSize(.small)
+                .font(.system(size: 11))
+            }
+        }
+    }
+
+    private func saveKey() {
+        keyState = .checking
+        Task {
+            let ok = await app.saveBoatKey(keyDraft)
+            keyState = ok ? .idle : .rejected
+            if ok { keyDraft = "" }
+        }
+    }
+
+    private var spritesAccountRow: some View {
         SetupRow(
             status: app.config.org.isEmpty ? .todo : .done,
             title: "Sprites account",
@@ -305,7 +387,21 @@ struct SetupPane: View {
         }
     }
 
-    private var connectRow: some View {
+    @ViewBuilder private var connectRow: some View {
+        if app.config.sandboxProvider == .boat {
+            SetupRow(
+                status: app.keyApproved == true ? .done : app.hasBoatKey == true ? .working : .waiting,
+                title: "Connect this Mac",
+                detail: app.keyApproved == true ? "Connected with your API key"
+                    : app.hasBoatKey == true ? "Checking the key…"
+                    : "Done for you once the key is saved"
+            ) { EmptyView() }
+        } else {
+            spritesConnectRow
+        }
+    }
+
+    private var spritesConnectRow: some View {
         SetupRow(
             status: app.keyApproved == true ? .done
                 : app.config.org.isEmpty ? .waiting
@@ -335,7 +431,8 @@ struct SetupPane: View {
         SetupRow(
             status: app.sandboxReady ? .done : app.keyApproved != true ? .waiting : .working,
             title: "Your sandbox",
-            detail: app.sandboxReady ? "\(app.config.spriteName) is ready"
+            detail: app.sandboxReady
+                ? (app.config.sandboxProvider == .boat ? "Your boat.dev sandbox is ready" : "\(app.config.spriteName) is ready")
                 : app.keyApproved != true ? "Made once this Mac is connected"
                 : "Making \(app.config.spriteName)…"
         ) { EmptyView() }

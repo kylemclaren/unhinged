@@ -78,14 +78,14 @@ struct ReturnReport {
 /// Moves a Claude Code conversation and its project to the Sprite, and back.
 final class HandoverEngine: @unchecked Sendable {
     let config: Config
-    let remote: SpriteRemote
+    let remote: any SandboxRemote
     var onChange: (@Sendable ([Handover]) -> Void)?
     private let lock = NSLock()
     private var list: [Handover]
 
     init(config: Config) {
         self.config = config
-        self.remote = SpriteRemote(config: config)
+        self.remote = config.makeRemote()
         self.list = HandoverStore.load()
     }
 
@@ -203,6 +203,7 @@ final class HandoverEngine: @unchecked Sendable {
             h.state = .away
             h.note = String(format: "Handed over in %.1f s", Date().timeIntervalSince(t0))
             update(h)
+            await remote.leaving()
             return h
         } catch {
             // Do not leave logins behind for a hand-over that never started.
@@ -368,6 +369,7 @@ final class HandoverEngine: @unchecked Sendable {
             h.state = .back
             h.note = report.message
             update(h)
+            await remote.returned()
             return report
         } catch {
             h.state = .failed

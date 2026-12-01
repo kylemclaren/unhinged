@@ -37,6 +37,8 @@ if ! { xcrun --find actool >/dev/null 2>&1 && xcrun actool Resources/AppIcon.ico
   cp Resources/AppIcon.car "$APP/Contents/Resources/Assets.car"
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# The sandbox marks for the menu's top bar: Fly.io's balloon for Sprites, boat.dev's boat.
+cp Resources/Providers/*.svg "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -43,24 +43,45 @@ enum CLI {
             return 0
 
         case "setup":
-            guard !config.org.isEmpty else {
+            guard config.sandboxProvider == .boat || !config.org.isEmpty else {
                 print("No Sprites org yet. Log in with the sprite CLI first (sprite login), then run setup again.")
                 return 1
             }
+            if config.sandboxProvider == .boat {
+                // boat.dev: the API key does what approving the key does for Sprites.
+                do {
+                    guard await BoatKey.read() != nil else {
+                        print("No boat.dev API key. Save one in the menu's setup, or set BOAT_API_KEY."); return 1
+                    }
+                    guard await BoatAPI.keyWorks() else { print("boat.dev didn't accept the API key."); return 1 }
+                    print("boat.dev API key: accepted")
+                    try await engine.remote.ensureExists()
+                    print("Sandbox \(BoatState.load()?.sandboxId ?? "?"): \(await engine.remote.status().rawValue)")
+                    let claude = await Credentials.readClaude() != nil
+                    let gh = await Credentials.githubToken() != nil
+                    print("Claude Code login on this Mac: \(claude ? "found" : "missing")")
+                    print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the sandbox will not work)")")
+                    return claude ? 0 : 2
+                } catch {
+                    print("error: \(error.localizedDescription)")
+                    return 1
+                }
+            }
+            let sprites = SpriteRemote(config: config)
             do {
                 try await SpriteRemote.ensureKey()
-                if await engine.remote.keyAuthorized() {
+                if await sprites.keyAuthorized() {
                     print("Unhinged's SSH key: approved")
                 } else {
                     print("Approving Unhinged's SSH key (\(Paths.sshKey).pub) for org \(config.org)…")
-                    try await engine.remote.authorizeKey { url, code in
+                    try await sprites.authorizeKey { url, code in
                         print("Open \(url) and enter code \(code). Waiting up to 2 minutes.")
                         Task { _ = await Shell.run("/usr/bin/open", [url]) }
                     }
                     print("Unhinged's SSH key: approved")
                 }
-                try await engine.remote.ensureExists()
-                print("Sprite \(config.spriteName): \(await engine.remote.status().rawValue)")
+                try await sprites.ensureExists()
+                print("Sprite \(config.spriteName): \(await sprites.status().rawValue)")
                 let claude = await Credentials.readClaude() != nil
                 let gh = await Credentials.githubToken() != nil
                 print("Claude Code login on this Mac: \(claude ? "found" : "missing")")
@@ -168,10 +189,12 @@ enum CLI {
             let title = value("--title")
             let sentAgo = value("--sent").flatMap(Double.init) ?? 240
             let activity = value("--activity")
+            let provider = value("--provider")
             return await MainActor.run {
                 let app = AppState(startMonitoring: !demo)
                 // The menu itself, not the first-run setup pane (in memory only).
                 app.config.onboarded = true
+                if let p = provider { app.config.provider = p }
                 if demo {
                     app.config.spriteName = "unhinged-fly-m2"
                     app.config.org = "personal"
@@ -267,6 +290,7 @@ enum CLI {
             let light = CommandLine.arguments.contains("--light")
             let byHand = CommandLine.arguments.contains("--by-hand")
             let state = value("--state") ?? "connecting"
+            let boat = value("--provider") == "boat"
             // In memory only: nothing here may save over the real config.
             return await MainActor.run {
                 let app = AppState(startMonitoring: false)
@@ -285,6 +309,12 @@ enum CLI {
                     if app.config.org.isEmpty { app.config.org = "your-org" }
                 }
                 app.angle = 112
+                if boat {
+                    app.config.provider = "boat"
+                    app.hasBoatKey = state != "fresh" && state != "connecting"
+                    app.deviceCode = nil
+                    if state == "connecting" { app.keyApproved = nil }
+                }
                 app.config.onboarded = false
                 let view = SetupPane(app: app, byHand: byHand, live: false)
                     .padding(14)

@@ -90,6 +90,54 @@ struct MenuView: View {
 
     // MARK: - Top Bar
 
+    /// Which sandbox the work goes to: its mark and name. Click it to switch between the
+    /// sandboxes you've set up, or to set up another.
+    private var sandboxChip: some View {
+        let p = app.config.sandboxProvider
+        let workAway = !app.away.isEmpty || app.activity != nil
+        return Menu {
+            ForEach(app.configuredProviders) { option in
+                Button {
+                    app.setProvider(option)
+                } label: {
+                    if option == p {
+                        Label(option.name, systemImage: "checkmark")
+                    } else {
+                        Text(option.name)
+                    }
+                }
+                .disabled(workAway && option != p)
+            }
+            if workAway {
+                Text("Switch once your work is back")
+            }
+            Divider()
+            Button("Set up another sandbox…") {
+                withAnimation(.easeInOut(duration: 0.18)) { app.openSetup() }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                SandboxMark(provider: p, height: p == .sprites ? 14 : 11)
+                Text(p.name)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .opacity(0.7)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7.5)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06)))
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(workAway ? "Work is on \(p.name). Switch once it's back." : "Work goes to \(p.name) when the lid closes. Click to switch.")
+        .accessibilityLabel("Sandbox: \(p.name). Switch sandbox")
+    }
+
     private var topBar: some View {
         HStack(spacing: 8) {
             Text("Unhinged")
@@ -107,6 +155,8 @@ struct MenuView: View {
             }
 
             Spacer()
+
+            sandboxChip
 
             if let angle = app.angle {
                 let triggered = angle < app.config.closeAngle
@@ -472,7 +522,7 @@ private struct StageCard: View {
     private var mode: StageMode {
         if app.deviceCode != nil { return .needsAuth }
         // Anything required still missing: point at the setup window, not a dead end.
-        if app.config.org.isEmpty || app.keyApproved == false || app.hasClaudeLogin == false { return .needsSetup }
+        if !app.accountReady || app.keyApproved == false || app.hasClaudeLogin == false { return .needsSetup }
         if app.activity != nil { return .transferring }
         if !app.away.isEmpty {
             return .inCloud(finished: app.spriteStatus != .running)

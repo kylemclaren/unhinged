@@ -31,6 +31,8 @@ final class AppState: ObservableObject {
     @Published var hasGitHubToken: Bool?
     @Published var notificationsAllowed: Bool?
     @Published var openAtLogin = false
+    /// boat.dev: whether an API key is saved in the Keychain.
+    @Published var hasBoatKey: Bool?
     /// The menu shows the setup pane (also shown on first run, until setup is finished).
     @Published var showingSetup = false
 
@@ -126,7 +128,7 @@ final class AppState: ObservableObject {
            Date().timeIntervalSince(lastWarmUp) > 60 {
             lastWarmUp = Date()
             let remote = engine.remote
-            Task.detached { _ = await remote.run("true", timeout: 20) }
+            Task.detached { _ = await remote.run("true", stdin: nil, timeout: 20) }
         }
         if !lidIsDown, a < config.closeAngle {
             lidIsDown = true
@@ -312,14 +314,45 @@ final class AppState: ObservableObject {
     // MARK: - Setup
 
     func checkSprite() async {
+        switch config.sandboxProvider {
+        case .boat: await checkBoat()
+        case .sprites: await checkSprites()
+        }
+    }
+
+    private func checkSprites() async {
         guard !config.org.isEmpty else {
             lastError = "Your Sprites account isn't set up yet. Open setup to finish."
             return
         }
         do {
+            let sprites = SpriteRemote(config: config)
             try await SpriteRemote.ensureKey()
-            keyApproved = await engine.remote.keyAuthorized()
+            keyApproved = await sprites.keyAuthorized()
             guard keyApproved == true else { return }
+            lastError = nil
+            try await sprites.ensureExists()
+            spriteStatus = await sprites.status()
+            hasClaudeLogin = await Credentials.readClaude() != nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// boat.dev: the API key stands in for both the account and connecting this Mac. The
+    /// sandbox is made here; it's woken and the key authorized when work goes up.
+    private func checkBoat() async {
+        hasBoatKey = await BoatKey.read() != nil
+        guard hasBoatKey == true else {
+            keyApproved = false
+            return
+        }
+        keyApproved = await BoatAPI.keyWorks()
+        guard keyApproved == true else {
+            lastError = "boat.dev didn't accept the API key. Paste a new one in setup."
+            return
+        }
+        do {
             lastError = nil
             try await engine.remote.ensureExists()
             spriteStatus = await engine.remote.status()
@@ -329,12 +362,29 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Saves a pasted boat.dev key to the Keychain, if boat.dev accepts it.
+    func saveBoatKey(_ key: String) async -> Bool {
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard k.hasPrefix("boat_"), await BoatAPI.keyWorks(k), await BoatKey.save(k) else { return false }
+        await refreshSetup()
+        return true
+    }
+
+    func setProvider(_ p: SandboxProvider) {
+        guard p != config.sandboxProvider else { return }
+        updateConfig { $0.provider = p.rawValue }
+        keyApproved = nil
+        spriteStatus = .unknown
+        lastError = nil
+        Task { await refreshSetup() }
+    }
+
     /// One-time: approve Unhinged's own SSH key for your Sprites org in the browser.
     func connectToSprites() {
         Task {
             activity = "Waiting for you to approve this Mac…"
             do {
-                try await engine.remote.authorizeKey { url, code in
+                try await SpriteRemote(config: config).authorizeKey { url, code in
                     Task { @MainActor in
                         self.deviceCode = code
                         if let u = URL(string: url) { NSWorkspace.shared.open(u) }
