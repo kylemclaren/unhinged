@@ -14,6 +14,17 @@ enum SandboxProvider: String, CaseIterable, Identifiable {
     case sprites, boat
     var id: String { rawValue }
     var name: String { self == .sprites ? "Sprites" : "boat.dev" }
+    var tagline: String { self == .sprites ? "SSH · auto-sleep" : "API key · auto-stop" }
+    var accent: Color {
+        self == .sprites
+            ? Color(red: 0.68, green: 0.50, blue: 0.94)
+            : Color(red: 0.24, green: 0.78, blue: 0.88)
+    }
+    var badgeFill: Color {
+        self == .sprites
+            ? Color(red: 0.68, green: 0.50, blue: 0.94)
+            : Color(red: 0.14, green: 0.25, blue: 0.30)
+    }
 }
 
 protocol SandboxRemote: Sendable {
@@ -30,6 +41,8 @@ protocol SandboxRemote: Sendable {
     func status() async -> SandboxStatus
     /// Makes this Mac's sandbox if it doesn't exist yet.
     func ensureExists() async throws
+    /// Ensures the sandbox is awake and its SSH endpoint is current before direct git/SSH calls.
+    func prepareConnection() async throws
 
     /// The work has gone up: keep the sandbox up while you're away.
     func leaving() async
@@ -38,6 +51,8 @@ protocol SandboxRemote: Sendable {
 }
 
 extension SandboxRemote {
+    func prepareConnection() async throws {}
+
     /// Only Unhinged's own key, never the SSH agent.
     var keyOptions: [String] {
         ["-i", Paths.sshKey, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none"]
@@ -77,7 +92,12 @@ extension Config {
     var sandboxProvider: SandboxProvider { SandboxProvider(rawValue: provider) ?? .sprites }
 
     func makeRemote() -> any SandboxRemote {
-        sandboxProvider == .boat ? BoatRemote(config: self) : SpriteRemote(config: self)
+        remote(for: provider)
+    }
+
+    func remote(for providerRaw: String?) -> any SandboxRemote {
+        let p = providerRaw.flatMap(SandboxProvider.init(rawValue:)) ?? sandboxProvider
+        return p == .boat ? BoatRemote(config: self) : SpriteRemote(config: self)
     }
 }
 
@@ -98,7 +118,7 @@ extension SandboxProvider {
     /// balloon on its own (branding.fly.dev/logo#balloon), as it is: the balloon on its lilac
     /// field, which its rules allow in a circular crop. boat.dev's one-colour boat is a
     /// template, so it takes the menu's colour.
-    func mark(dark: Bool) -> NSImage? {
+    func mark() -> NSImage? {
         guard let url = Bundle.main.url(forResource: rawValue, withExtension: "svg"),
               let img = NSImage(contentsOf: url) else { return nil }
         img.isTemplate = self == .boat
@@ -110,10 +130,9 @@ extension SandboxProvider {
 struct SandboxMark: View {
     let provider: SandboxProvider
     var height: CGFloat = 11
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        if let img = provider.mark(dark: colorScheme == .dark) {
+        if let img = provider.mark() {
             if img.isTemplate {
                 Image(nsImage: img)
                     .resizable()

@@ -14,13 +14,21 @@ import UserNotifications
 let agentSetupPrompt = "Set me up with Unhinged on this Mac. Read https://unhinged.fly.dev/agent-ready.md and follow it step by step. Ask me before anything that signs in, creates an account or costs money."
 
 extension AppState {
-    /// The four steps that must pass before a hand-over can work.
+    /// Required steps before a hand-over can work: 4 for Sprites (Claude, org, SSH key, sandbox),
+    /// 3 for boat.dev (Claude, verified API key, sandbox).
+    var setupRequiredTotal: Int {
+        config.sandboxProvider == .boat ? 3 : 4
+    }
+
     var setupRequiredDone: Bool {
         hasClaudeLogin == true && accountReady && keyApproved == true && sandboxReady
     }
 
     var setupRequiredCount: Int {
-        [hasClaudeLogin == true, accountReady, keyApproved == true, sandboxReady].filter { $0 }.count
+        if config.sandboxProvider == .boat {
+            return [hasClaudeLogin == true, hasBoatKey == true && keyApproved == true, sandboxReady].filter { $0 }.count
+        }
+        return [hasClaudeLogin == true, accountReady, keyApproved == true, sandboxReady].filter { $0 }.count
     }
 
     /// The sandboxes this Mac has an account for: Sprites with an org, boat.dev with a key.
@@ -131,6 +139,7 @@ struct SetupPane: View {
     @State private var orgDraft = ""
     @State private var keyDraft = ""
     @State private var keyState: KeyState = .idle
+    @State private var replacingKey = false
     @State private var copied: String?
 
     enum KeyState: Equatable { case idle, checking, rejected }
@@ -157,8 +166,10 @@ struct SetupPane: View {
                 claudeRow
                 Divider()
                 accountRow
-                Divider()
-                connectRow
+                if app.config.sandboxProvider == .sprites {
+                    Divider()
+                    connectRow
+                }
                 Divider()
                 sandboxRow
                 if byHand || app.setupRequiredDone {
@@ -201,7 +212,7 @@ struct SetupPane: View {
                     .font(.system(size: 14, weight: .semibold))
                 Text(app.setupRequiredDone
                      ? "Everything a hand-over needs is in place."
-                     : "\(app.setupRequiredCount) of 4 steps done")
+                     : "\(app.setupRequiredCount) of \(app.setupRequiredTotal) steps done")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -272,17 +283,63 @@ struct SetupPane: View {
     }
 
     private var providerPicker: some View {
-        HStack(spacing: 8) {
-            Text("Sandbox")
-                .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
-            Picker("", selection: Binding(get: { app.config.sandboxProvider }, set: { app.setProvider($0) })) {
-                ForEach(SandboxProvider.allCases) { Text($0.name).tag($0) }
+        let locked = !app.away.isEmpty || app.activity != nil
+        return HStack(spacing: 8) {
+            ForEach(SandboxProvider.allCases) { provider in
+                let selected = app.config.sandboxProvider == provider
+                let configured = app.configuredProviders.contains(provider)
+                Button {
+                    app.setProvider(provider)
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            SandboxMark(provider: provider, height: provider == .sprites ? 18 : 13.5)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if configured {
+                                Text("Ready")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.green)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Capsule().fill(Color.green.opacity(0.15)))
+                            } else if selected {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                        .frame(height: 20)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(provider.name)
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(.primary)
+                            Text(provider.tagline)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(
+                                        selected ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.08),
+                                        lineWidth: selected ? 1.2 : 0.5
+                                    )
+                            )
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(locked && !selected)
+                .opacity(locked && !selected ? 0.55 : 1)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
         }
+        .help(locked ? "Switch once your work is back." : "Choose where your work goes when the lid closes.")
     }
 
     private var footer: some View {
@@ -329,22 +386,38 @@ struct SetupPane: View {
     }
 
     private var boatAccountRow: some View {
-        SetupRow(
-            status: app.hasBoatKey == true ? .done : keyState == .checking ? .working : .todo,
-            title: "boat.dev account",
-            detail: app.hasBoatKey == true ? "API key saved in your Keychain"
+        let savedRejected = app.hasBoatKey == true && app.keyApproved == false
+        let checking = keyState == .checking || (app.hasBoatKey == true && app.keyApproved == nil)
+        let verified = app.hasBoatKey == true && app.keyApproved == true
+        let showInput = !verified && !checking || replacingKey
+        return SetupRow(
+            status: verified ? .done : checking ? .working : .todo,
+            title: "boat.dev API key",
+            detail: savedRejected ? "Saved API key was rejected by boat.dev"
+                : verified ? "Key saved & verified with boat.dev"
+                : checking ? "Checking key with boat.dev…"
                 : keyState == .rejected ? "boat.dev didn't accept that key"
-                : "Paste an API key from boat.dev"
+                : "Stored in Keychain · auto-connects this Mac"
         ) {
-            if app.hasBoatKey != true {
+            if !verified {
                 Button("Get a key") { open("https://boat.dev") }
+            } else if byHand {
+                Button(replacingKey ? "Cancel" : "Replace") { replacingKey.toggle() }
             }
         } below: {
-            if app.hasBoatKey != true {
+            if showInput {
                 HStack(spacing: 5) {
-                    SecureField("boat_…", text: $keyDraft)
+                    SecureField(savedRejected ? "Paste a new boat_… key" : "boat_…", text: $keyDraft)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit(saveKey)
+                    Button("Paste") {
+                        if let text = NSPasteboard.general.string(forType: .string)?
+                            .trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                            keyDraft = text
+                            if text.hasPrefix("boat_") { saveKey() }
+                        }
+                    }
+                    .disabled(keyState == .checking)
                     Button("Save", action: saveKey)
                         .disabled(!keyDraft.trimmingCharacters(in: .whitespaces).hasPrefix("boat_") || keyState == .checking)
                 }
@@ -359,7 +432,10 @@ struct SetupPane: View {
         Task {
             let ok = await app.saveBoatKey(keyDraft)
             keyState = ok ? .idle : .rejected
-            if ok { keyDraft = "" }
+            if ok {
+                keyDraft = ""
+                replacingKey = false
+            }
         }
     }
 
@@ -390,9 +466,12 @@ struct SetupPane: View {
     @ViewBuilder private var connectRow: some View {
         if app.config.sandboxProvider == .boat {
             SetupRow(
-                status: app.keyApproved == true ? .done : app.hasBoatKey == true ? .working : .waiting,
+                status: app.keyApproved == true ? .done
+                    : app.keyApproved == false ? .todo
+                    : app.hasBoatKey == true ? .working : .waiting,
                 title: "Connect this Mac",
                 detail: app.keyApproved == true ? "Connected with your API key"
+                    : app.keyApproved == false ? "API key wasn't accepted"
                     : app.hasBoatKey == true ? "Checking the key…"
                     : "Done for you once the key is saved"
             ) { EmptyView() }

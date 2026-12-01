@@ -366,13 +366,24 @@ final class AppState: ObservableObject {
     func saveBoatKey(_ key: String) async -> Bool {
         let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard k.hasPrefix("boat_"), await BoatAPI.keyWorks(k), await BoatKey.save(k) else { return false }
+        await BoatWaker.shared.invalidate()
         await refreshSetup()
         return true
     }
 
+    func clearBoatKey() async {
+        await BoatKey.delete()
+        BoatState.forget()
+        await BoatWaker.shared.invalidate()
+        keyApproved = false
+        spriteStatus = .missing
+        await refreshSetup()
+    }
+
     func setProvider(_ p: SandboxProvider) {
-        guard p != config.sandboxProvider else { return }
+        guard p != config.sandboxProvider, away.isEmpty, activity == nil else { return }
         updateConfig { $0.provider = p.rawValue }
+        lastPresync.removeAll()
         keyApproved = nil
         spriteStatus = .unknown
         lastError = nil

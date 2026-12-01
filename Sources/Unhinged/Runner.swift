@@ -18,6 +18,9 @@ echo $$ > "$D/pid"
 date +%s > "$D/started"
 echo starting > "$D/state"
 
+# Non-interactive SSH shells may miss user-local installs of Claude Code.
+export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:$PATH"
+
 # The GitHub token from the Mac: into this process's environment, off the disk.
 if [ -f "$D/secrets" ]; then
   GH_TOKEN="$(cat "$D/secrets")"
@@ -25,19 +28,31 @@ if [ -f "$D/secrets" ]; then
   if [ -n "$GH_TOKEN" ]; then export GH_TOKEN; export GITHUB_TOKEN="$GH_TOKEN"; else unset GH_TOKEN; fi
 fi
 
-stay_awake() {
-  while true; do
-    sprite-env keep-awake --for 15m >/dev/null 2>&1
-    sleep 240
-  done
-}
-stay_awake &
-KA=$!
+KA=""
+if command -v sprite-env >/dev/null 2>&1; then
+  stay_awake() {
+    while true; do
+      sprite-env keep-awake --for 15m >/dev/null 2>&1
+      sleep 240
+    done
+  }
+  stay_awake &
+  KA=$!
+fi
 
 finish() {
-  kill "$KA" 2>/dev/null
-  sprite-env keep-awake --release >/dev/null 2>&1
+  if [ -n "$KA" ]; then
+    kill "$KA" 2>/dev/null
+    sprite-env keep-awake --release >/dev/null 2>&1
+  fi
 }
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "claude is not installed in the sandbox" > "$D/error"
+  echo failed > "$D/state"
+  finish
+  exit 127
+fi
 
 G() { git -c user.name=Unhinged -c user.email=unhinged@localhost -c commit.gpgsign=false "$@"; }
 

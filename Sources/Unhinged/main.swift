@@ -26,16 +26,19 @@ enum CLI {
             config.save()
         }
         let engine = HandoverEngine(config: config)
-        func value(_ flag: String) -> String? {
+        let value: @Sendable (String) -> String? = { flag in
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
             return args[i + 1]
         }
 
         switch args[0] {
         case "status":
-            print("org:    \(config.org)")
-            print("sprite: \(config.spriteName) (\(await engine.remote.status().rawValue))")
-            if let a = LidAngleSensor().angle() { print("lid:    \(Int(a))°") } else { print("lid:    no sensor") }
+            let provider = config.sandboxProvider
+            let name = provider == .boat ? (BoatState.load()?.sandboxId ?? "not created") : config.spriteName
+            print("provider: \(provider.name)")
+            if provider == .sprites { print("org:      \(config.org)") }
+            print("sandbox:  \(name) (\(await engine.remote.status().rawValue))")
+            if let a = LidAngleSensor().angle() { print("lid:      \(Int(a))°") } else { print("lid:      no sensor") }
             print("sessions:")
             for s in ClaudeSessions.live() { print("  \(s.sessionId)  \(s.status.padding(toLength: 6, withPad: " ", startingAt: 0))  \(s.cwd)") }
             print("hand-overs:")
@@ -201,6 +204,7 @@ enum CLI {
                     app.angle = customAngle ?? 87
                     app.spriteStatus = away ? .running : .warm
                     app.hasClaudeLogin = true
+                    app.hasBoatKey = true
                     app.keyApproved = true
                     app.sessions = [
                         LocalSession(pid: 101, sessionId: "s1", cwd: "\(Paths.home)/Dev/tty7", status: idle ? "idle" : "busy", name: title ?? "tty7-81"),
@@ -232,7 +236,9 @@ enum CLI {
                             Handover(
                                 id: "20261130-003000-7f01", sessionId: "h4", title: title ?? "api-refactor",
                                 cwd: "\(Paths.home)/Dev/api-server", repoRoot: "\(Paths.home)/Dev/api-server",
-                                transcriptDir: "d", treeAtSend: "t", sentAt: Date().addingTimeInterval(-sentAgo),
+                                transcriptDir: "d", treeAtSend: "t",
+                                provider: app.config.sandboxProvider.rawValue,
+                                sentAt: Date().addingTimeInterval(-sentAgo),
                                 state: .away, note: "Handed over in 4.2 s"
                             )
                         )
@@ -243,6 +249,7 @@ enum CLI {
                     app.angle = customAngle ?? LidAngleSensor().angle()
                     app.spriteStatus = .running
                     app.hasClaudeLogin = true
+                    app.hasBoatKey = true
                     app.keyApproved = true
                 }
                 let bg = light ? Color(white: 0.96) : Color(red: 0.13, green: 0.135, blue: 0.145)

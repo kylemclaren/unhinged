@@ -20,6 +20,8 @@ struct Handover: Codable, Identifiable, Equatable {
     var treeAtSend: String
     /// Hash of the Claude login that went up, to tell whether the Sprite refreshed it.
     var claudeLoginHash: String?
+    /// Which sandbox provider ("sprites" or "boat") this hand-over went to.
+    var provider: String?
     var sentAt: Date
     var state: State
     var note: String?
@@ -92,6 +94,11 @@ final class HandoverEngine: @unchecked Sendable {
     var handovers: [Handover] { lock.withLock { list } }
     var active: [Handover] { handovers.filter { $0.isActive } }
 
+    /// The remote a specific hand-over was sent to, even if the user later switched providers.
+    func remote(for h: Handover) -> any SandboxRemote {
+        config.remote(for: h.provider)
+    }
+
     private func update(_ h: Handover) {
         let snapshot: [Handover] = lock.withLock {
             if let i = list.firstIndex(where: { $0.id == h.id }) { list[i] = h } else { list.append(h) }
@@ -156,7 +163,7 @@ final class HandoverEngine: @unchecked Sendable {
         }
         var h = Handover(id: Self.newID(), sessionId: s.sessionId, title: s.title, cwd: s.cwd,
                          repoRoot: root, transcriptDir: tdir, treeAtSend: tree,
-                         claudeLoginHash: creds.claudeHash, sentAt: Date(), state: .sending)
+                         claudeLoginHash: creds.claudeHash, provider: config.provider, sentAt: Date(), state: .sending)
         update(h)
 
         do {
@@ -245,10 +252,10 @@ final class HandoverEngine: @unchecked Sendable {
         Log.write(String(format: "[%@] warm copy refreshed in %.1f s", s.title, Date().timeIntervalSince(t0)))
     }
 
-    /// Takes the logins off the Sprite. If Claude refreshed its login there, and the Mac still
+    /// Takes the logins off the sandbox. If Claude refreshed its login there, and the Mac still
     /// holds the one that went up, the refreshed one replaces it in the Keychain.
     private func reclaimCredentials(_ h: Handover, step: (String) -> Void) async {
-        guard let back = await remote.collectCredentials(handoverID: h.id) else {
+        guard let back = await remote(for: h).collectCredentials(handoverID: h.id) else {
             step("logins removed from the sandbox")
             return
         }
@@ -267,7 +274,7 @@ final class HandoverEngine: @unchecked Sendable {
         }
     }
 
-    // MARK: - Status on the Sprite
+    // MARK: - Status in the sandbox
 
     struct RemoteState {
         var state: String
@@ -277,7 +284,7 @@ final class HandoverEngine: @unchecked Sendable {
 
     func remoteState(_ h: Handover) async -> RemoteState? {
         let d = "~/.unhinged/h/\(h.id)"
-        let r = await remote.run("cat \(d)/state 2>/dev/null || echo missing; echo ---; cat \(d)/error 2>/dev/null; echo ---; grep '\"type\":\"result\"' \(d)/claude.jsonl 2>/dev/null | tail -1")
+        let r = await remote(for: h).run("cat \(d)/state 2>/dev/null || echo missing; echo ---; cat \(d)/error 2>/dev/null; echo ---; grep '\"type\":\"result\"' \(d)/claude.jsonl 2>/dev/null | tail -1")
         guard r.ok else { return nil }
         let parts = r.stdout.components(separatedBy: "---\n")
         var s = RemoteState(state: parts.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "missing")
@@ -289,10 +296,11 @@ final class HandoverEngine: @unchecked Sendable {
         return s
     }
 
-    // MARK: - Down: Sprite to Mac
+    // MARK: - Down: Sandbox to Mac
 
     func bringBack(_ h0: Handover) async throws -> ReturnReport {
         var h = h0
+        let sandbox = remote(for: h)
         let t0 = Date()
         func step(_ what: String) { Log.write(String(format: "[%@] %5.2fs %@", h.title, Date().timeIntervalSince(t0), what)) }
         h.state = .returning
@@ -306,10 +314,10 @@ final class HandoverEngine: @unchecked Sendable {
         }
 
         do {
-            // 1. Stop Claude on the Sprite if it is still working, and let the runner commit.
+            // 1. Stop Claude in the sandbox if it is still working, and let the runner commit.
             step("Sandbox says \(rs.state)")
             if rs.state == "running" || rs.state == "starting" {
-                _ = await remote.run("kill -TERM $(cat ~/.unhinged/h/\(h.id)/pid) 2>/dev/null; true")
+                _ = await sandbox.run("kill -TERM $(cat ~/.unhinged/h/\(h.id)/pid) 2>/dev/null; true")
                 let deadline = Date().addingTimeInterval(45)
                 while Date() < deadline {
                     try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -318,7 +326,7 @@ final class HandoverEngine: @unchecked Sendable {
                 }
                 step("Claude stopped in the sandbox (\(rs.state))")
             }
-            // Once Claude has stopped there, its logins come off the Sprite, whatever happens next.
+            // Once Claude has stopped there, its logins come off the sandbox, whatever happens next.
             if rs.state == "done" || rs.state == "failed" || rs.state == "missing" {
                 await reclaimCredentials(h, step: step)
             }
@@ -328,9 +336,10 @@ final class HandoverEngine: @unchecked Sendable {
             guard rs.state == "done" else { throw LidError("Claude in the sandbox did not stop in time.") }
 
             // 2. Claude's work comes back on its own branch. Your branches are not touched.
-            let fetch = await Git.run(["fetch", "-q", "--no-tags", remote.gitURL(repoRoot: h.repoRoot),
+            try await sandbox.prepareConnection()
+            let fetch = await Git.run(["fetch", "-q", "--no-tags", sandbox.gitURL(repoRoot: h.repoRoot),
                                        "+\(h.branch):refs/heads/\(h.branch)"],
-                                      in: h.repoRoot, env: ["GIT_SSH_COMMAND": remote.sshCommandLine])
+                                      in: h.repoRoot, env: ["GIT_SSH_COMMAND": sandbox.sshCommandLine])
             guard fetch.ok else { throw LidError("Fetching Claude's branch failed: \(fetch.errorLine)") }
             step("fetched \(h.branch)")
 
@@ -338,10 +347,10 @@ final class HandoverEngine: @unchecked Sendable {
             let local = "\(Paths.claudeProjects)/\(h.transcriptDir)/\(h.sessionId).jsonl"
             let backup = "\(Paths.backups)/\(h.sessionId)-\(h.id).jsonl"
             try? FileManager.default.copyItem(atPath: local, toPath: backup)
-            let rt = await remote.rsync(["\(remote.guest):.claude/projects/\(h.transcriptDir)/\(h.sessionId).jsonl", local])
+            let rt = await sandbox.rsync(["\(sandbox.guest):.claude/projects/\(h.transcriptDir)/\(h.sessionId).jsonl", local])
             guard rt.ok else { throw LidError("Copying the conversation back failed: \(rt.errorLine)") }
-            _ = await remote.rsync(["\(remote.guest):.claude/projects/\(h.transcriptDir)/\(h.sessionId)/",
-                                    "\(Paths.claudeProjects)/\(h.transcriptDir)/\(h.sessionId)/"])
+            _ = await sandbox.rsync(["\(sandbox.guest):.claude/projects/\(h.transcriptDir)/\(h.sessionId)/",
+                                     "\(Paths.claudeProjects)/\(h.transcriptDir)/\(h.sessionId)/"])
             step("copied conversation back")
 
             // 4. If you did not touch the folder meanwhile, put Claude's changes in it, uncommitted,
@@ -372,7 +381,11 @@ final class HandoverEngine: @unchecked Sendable {
             h.state = .back
             h.note = report.message
             update(h)
-            await remote.returned()
+            // Only let the sandbox wind down once nothing else is still running on it.
+            let provider = h.provider ?? config.provider
+            if !active.contains(where: { ($0.provider ?? config.provider) == provider }) {
+                await sandbox.returned()
+            }
             return report
         } catch {
             h.state = .failed

@@ -77,7 +77,7 @@ enum BoatAPI {
 
 /// This Mac's boat.dev sandbox: its id, and where to reach it over SSH. The address and host
 /// key can change on every resume, so they're refreshed from the API each time it wakes.
-struct BoatState: Codable {
+struct BoatState: Codable, Equatable {
     var sandboxId: String
     var user = "user"
     var host = ""
@@ -95,12 +95,21 @@ struct BoatState: Codable {
     func save() {
         Paths.ensure()
         if let d = try? JSONEncoder().encode(self) {
-            FileManager.default.createFile(atPath: Self.path, contents: d, attributes: [.posixPermissions: 0o600])
+            Self.writeAtomically(d, to: Self.path)
         }
         // Pinned from the API, so there's no first-connection prompt. Matched by HostKeyAlias.
         if !hostKey.isEmpty {
-            FileManager.default.createFile(atPath: Self.knownHosts, contents: Data("\(sandboxId) \(hostKey)\n".utf8),
-                                           attributes: [.posixPermissions: 0o600])
+            Self.writeAtomically(Data("\(sandboxId) \(hostKey)\n".utf8), to: Self.knownHosts)
+        }
+    }
+
+    private static func writeAtomically(_ data: Data, to path: String) {
+        let tmp = "\(path).tmp.\(UUID().uuidString)"
+        guard FileManager.default.createFile(atPath: tmp, contents: data, attributes: [.posixPermissions: 0o600]) else {
+            return
+        }
+        if rename(tmp, path) != 0 {
+            try? FileManager.default.removeItem(atPath: tmp)
         }
     }
 
@@ -110,18 +119,31 @@ struct BoatState: Codable {
     }
 }
 
-/// Remembers when the sandbox was last made ready, so a burst of commands checks once.
+/// Serializes sandbox creation and wake-ups, and remembers when the sandbox was last made
+/// ready so a burst of commands checks once.
 actor BoatWaker {
     static let shared = BoatWaker()
     private var readyAt = Date.distantPast
-    private var inFlight: Task<Void, Error>?
+    private var inFlightWake: Task<Void, Error>?
+    private var inFlightCreate: Task<Void, Error>?
+
+    func ensureExists(_ remote: BoatRemote) async throws {
+        if let t = inFlightCreate { return try await t.value }
+        let t = Task { try await remote.createIfMissing() }
+        inFlightCreate = t
+        defer { inFlightCreate = nil }
+        try await t.value
+    }
 
     func ensureReady(_ remote: BoatRemote) async throws {
-        if Date().timeIntervalSince(readyAt) < 45 { return }
-        if let t = inFlight { return try await t.value }
+        if Date().timeIntervalSince(readyAt) < 45,
+           let s = BoatState.load(), !s.host.isEmpty {
+            return
+        }
+        if let t = inFlightWake { return try await t.value }
         let t = Task { try await remote.wake() }
-        inFlight = t
-        defer { inFlight = nil }
+        inFlightWake = t
+        defer { inFlightWake = nil }
         try await t.value
         readyAt = Date()
     }
@@ -140,8 +162,11 @@ struct BoatRemote: SandboxRemote {
     }
 
     var sshOptions: [String] {
-        let s = state
-        return keyOptions + [
+        sshOptions(for: state)
+    }
+
+    private func sshOptions(for s: BoatState?) -> [String] {
+        keyOptions + [
             "-p", String(s?.port ?? 22),
             "-o", "StrictHostKeyChecking=yes",
             "-o", "UserKnownHostsFile=\(BoatState.knownHosts)",
@@ -155,43 +180,85 @@ struct BoatRemote: SandboxRemote {
         ]
     }
 
+    func prepareConnection() async throws {
+        try await BoatWaker.shared.ensureReady(self)
+    }
+
+    private func closeControlMaster(for s: BoatState?) async {
+        guard let s, !s.host.isEmpty else { return }
+        _ = await Shell.run("/usr/bin/ssh", sshOptions(for: s) + ["-O", "exit", "\(s.user)@\(s.host)"], timeout: 5)
+    }
+
     func run(_ command: String, stdin: Data?, timeout: TimeInterval) async -> ShellResult {
-        do { try await BoatWaker.shared.ensureReady(self) } catch {
-            return ShellResult(status: 255, stdout: "", stderr: error.localizedDescription)
+        for attempt in 0..<2 {
+            do { try await BoatWaker.shared.ensureReady(self) } catch {
+                return ShellResult(status: 255, stdout: "", stderr: error.localizedDescription)
+            }
+            let r = await Shell.run("/usr/bin/ssh", sshOptions + ["-T", guest, command], stdin: stdin, timeout: timeout)
+            // Exit 255 means SSH transport failed (e.g. sandbox stopped or endpoint rotated
+            // inside the waker's cache window): drop the cached state and retry once.
+            if r.status == 255, attempt == 0 {
+                await closeControlMaster(for: state)
+                await BoatWaker.shared.invalidate()
+                continue
+            }
+            return r
         }
-        return await Shell.run("/usr/bin/ssh", sshOptions + ["-T", guest, command], stdin: stdin, timeout: timeout)
+        return ShellResult(status: 255, stdout: "", stderr: "Could not reach the boat.dev sandbox.")
     }
 
     func rsync(_ arguments: [String], cwd: String?) async -> ShellResult {
-        do { try await BoatWaker.shared.ensureReady(self) } catch {
-            return ShellResult(status: 255, stdout: "", stderr: error.localizedDescription)
+        for attempt in 0..<2 {
+            do { try await BoatWaker.shared.ensureReady(self) } catch {
+                return ShellResult(status: 255, stdout: "", stderr: error.localizedDescription)
+            }
+            let r = await Shell.run("/usr/bin/rsync", ["-az", "-e", sshCommandLine] + arguments, cwd: cwd)
+            // rsync exits 255 when the remote shell (ssh) dies with 255.
+            if r.status == 255, attempt == 0 {
+                await closeControlMaster(for: state)
+                await BoatWaker.shared.invalidate()
+                continue
+            }
+            return r
         }
-        return await Shell.run("/usr/bin/rsync", ["-az", "-e", sshCommandLine] + arguments, cwd: cwd)
+        return ShellResult(status: 255, stdout: "", stderr: "Could not reach the boat.dev sandbox.")
     }
 
     // MARK: Lifecycle
 
-    func status() async -> SandboxStatus {
-        guard let id = state?.sandboxId else { return .missing }
+    private func fetchState() async -> (status: SandboxStatus, raw: String?) {
+        guard let id = state?.sandboxId else { return (.missing, nil) }
         let r = await BoatAPI.call("GET", "sandboxes/\(id)")
-        if r.status == 404 { return .missing }
-        guard r.ok else { return .unknown }
-        let s = (r.json["sandbox"] as? [String: Any] ?? r.json)["state"] as? String
-        switch s {
-        case "ready", "running": return .running
-        case "idle", "provisioned", "cloning": return .warm
-        case "archived", "stopped", "stopping": return .cold
-        case "deleted", "deleting": return .missing
-        default: return .unknown
+        if r.status == 404 { return (.missing, "missing") }
+        guard r.ok else { return (.unknown, nil) }
+        let raw = (r.json["sandbox"] as? [String: Any] ?? r.json)["state"] as? String
+        switch raw {
+        case "ready", "running": return (.running, raw)
+        case "idle", "provisioned", "cloning": return (.warm, raw)
+        case "archived", "stopped", "stopping": return (.cold, raw)
+        case "deleted", "deleting": return (.missing, raw)
+        default: return (.unknown, raw)
         }
     }
 
+    func status() async -> SandboxStatus {
+        await fetchState().status
+    }
+
     func ensureExists() async throws {
-        if await status() != .missing { return }
+        try await BoatWaker.shared.ensureExists(self)
+    }
+
+    fileprivate func createIfMissing() async throws {
+        let st = await status()
+        if st == .unknown {
+            throw LidError("Could not reach boat.dev. Check your connection and API key.")
+        }
+        if st != .missing { return }
         let host = (SCDynamicStoreCopyLocalHostName(nil) as String?) ?? "mac"
         let r = await BoatAPI.call("POST", "sandboxes", body: [
             "type": config.boatType,
-            "ttlSeconds": 3600,
+            "ttlSeconds": 600,
             "name": config.spriteName,
             "labels": ["app": "unhinged", "mac": String(host.prefix(60))],
         ])
@@ -205,33 +272,64 @@ struct BoatRemote: SandboxRemote {
     /// Resumes the sandbox if it's stopped, waits for it, and authorizes Unhinged's key. The
     /// API hands back the SSH endpoint and host key, which may be new after a resume.
     func wake() async throws {
+        let previous = state
         try await ensureExists()
-        guard let id = state?.sandboxId else { throw LidError("No boat.dev sandbox yet.") }
-        var st = await status()
-        if st == .cold {
-            let r = await BoatAPI.call("POST", "sandboxes/\(id)/resume", body: [:])
-            if !r.ok && r.status != 409 { throw LidError("Could not resume the boat.dev sandbox: \(r.errorMessage)") }
-        }
-        for _ in 0..<60 where st != .running && st != .warm {
+        guard var id = state?.sandboxId else { throw LidError("No boat.dev sandbox yet.") }
+
+        var (st, raw) = await fetchState()
+        var resumeRequested = false
+        for _ in 0..<60 {
+            if st == .running || st == .warm { break }
+            if st == .unknown { throw LidError("Could not reach boat.dev.") }
+            if st == .missing {
+                try await ensureExists()
+                guard let newID = state?.sandboxId else { throw LidError("No boat.dev sandbox yet.") }
+                id = newID
+                resumeRequested = false
+                (st, raw) = await fetchState()
+                continue
+            }
+            // If it's still stopping, wait for it to finish before asking to resume.
+            if raw != "stopping" && !resumeRequested {
+                let r = await BoatAPI.call("POST", "sandboxes/\(id)/resume", body: [:])
+                if r.ok {
+                    resumeRequested = true
+                } else if r.status != 409 {
+                    throw LidError("Could not resume the boat.dev sandbox: \(r.errorMessage)")
+                }
+            }
             try await Task.sleep(for: .seconds(1))
-            st = await status()
+            (st, raw) = await fetchState()
         }
         guard st == .running || st == .warm else { throw LidError("The boat.dev sandbox didn't start.") }
+
         try await SpriteRemote.ensureKey()
         let pub = (try? String(contentsOfFile: Paths.sshKey + ".pub", encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let r = await BoatAPI.call("POST", "sandboxes/\(id)/sshkey", body: ["key": pub])
-        guard r.ok, let hostKey = r.json["hostKey"] as? String else {
+        guard r.ok, let hostKey = r.json["hostKey"] as? String, !hostKey.isEmpty else {
             throw LidError("Could not authorize this Mac on the boat.dev sandbox: \(r.errorMessage)")
         }
         var s = BoatState(sandboxId: id, user: (r.json["sshUser"] as? String) ?? "user", hostKey: hostKey)
         // An IPv4 endpoint (host:port) is set when the machine has no public IPv4 of its own.
-        if let ep = r.json["sshEndpoint"] as? String, let colon = ep.lastIndex(of: ":"), let p = Int(ep[ep.index(after: colon)...]) {
-            s.host = String(ep[..<colon])
+        if let ep = r.json["sshEndpoint"] as? String,
+           let colon = ep.lastIndex(of: ":"),
+           let p = Int(ep[ep.index(after: colon)...]) {
+            var host = String(ep[..<colon])
+            if host.hasPrefix("[") && host.hasSuffix("]") {
+                host = String(host.dropFirst().dropLast())
+            }
+            s.host = host
             s.port = p
         } else {
             s.host = (r.json["machineIp"] as? String) ?? ""
             s.port = 22
+        }
+        guard !s.host.isEmpty else {
+            throw LidError("boat.dev didn't return an SSH address for the sandbox.")
+        }
+        if let previous, previous != s {
+            await closeControlMaster(for: previous)
         }
         s.save()
     }
