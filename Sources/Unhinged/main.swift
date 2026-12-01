@@ -26,16 +26,19 @@ enum CLI {
             config.save()
         }
         let engine = HandoverEngine(config: config)
-        func value(_ flag: String) -> String? {
+        let value: @Sendable (String) -> String? = { flag in
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
             return args[i + 1]
         }
 
         switch args[0] {
         case "status":
-            print("org:    \(config.org)")
-            print("sprite: \(config.spriteName) (\(await engine.remote.status().rawValue))")
-            if let a = LidAngleSensor().angle() { print("lid:    \(Int(a))°") } else { print("lid:    no sensor") }
+            let provider = config.sandboxProvider
+            let name = provider == .boat ? (BoatState.load()?.sandboxId ?? "not created") : config.spriteName
+            print("provider: \(provider.name)")
+            if provider == .sprites { print("org:      \(config.org)") }
+            print("sandbox:  \(name) (\(await engine.remote.status().rawValue))")
+            if let a = LidAngleSensor().angle() { print("lid:      \(Int(a))°") } else { print("lid:      no sensor") }
             print("sessions:")
             for s in ClaudeSessions.live() { print("  \(s.sessionId)  \(s.status.padding(toLength: 6, withPad: " ", startingAt: 0))  \(s.cwd)") }
             print("hand-overs:")
@@ -43,28 +46,49 @@ enum CLI {
             return 0
 
         case "setup":
-            guard !config.org.isEmpty else {
+            guard config.sandboxProvider == .boat || !config.org.isEmpty else {
                 print("No Sprites org yet. Log in with the sprite CLI first (sprite login), then run setup again.")
                 return 1
             }
+            if config.sandboxProvider == .boat {
+                // boat.dev: the API key does what approving the key does for Sprites.
+                do {
+                    guard await BoatKey.read() != nil else {
+                        print("No boat.dev API key. Save one in the menu's setup, or set BOAT_API_KEY."); return 1
+                    }
+                    guard await BoatAPI.keyWorks() else { print("boat.dev didn't accept the API key."); return 1 }
+                    print("boat.dev API key: accepted")
+                    try await engine.remote.ensureExists()
+                    print("Sandbox \(BoatState.load()?.sandboxId ?? "?"): \(await engine.remote.status().rawValue)")
+                    let claude = await Credentials.readClaude() != nil
+                    let gh = await Credentials.githubToken() != nil
+                    print("Claude Code login on this Mac: \(claude ? "found" : "missing")")
+                    print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the sandbox will not work)")")
+                    return claude ? 0 : 2
+                } catch {
+                    print("error: \(error.localizedDescription)")
+                    return 1
+                }
+            }
+            let sprites = SpriteRemote(config: config)
             do {
                 try await SpriteRemote.ensureKey()
-                if await engine.remote.keyAuthorized() {
+                if await sprites.keyAuthorized() {
                     print("Unhinged's SSH key: approved")
                 } else {
                     print("Approving Unhinged's SSH key (\(Paths.sshKey).pub) for org \(config.org)…")
-                    try await engine.remote.authorizeKey { url, code in
+                    try await sprites.authorizeKey { url, code in
                         print("Open \(url) and enter code \(code). Waiting up to 2 minutes.")
                         Task { _ = await Shell.run("/usr/bin/open", [url]) }
                     }
                     print("Unhinged's SSH key: approved")
                 }
-                try await engine.remote.ensureExists()
-                print("Sprite \(config.spriteName): \(await engine.remote.status().rawValue)")
+                try await sprites.ensureExists()
+                print("Sprite \(config.spriteName): \(await sprites.status().rawValue)")
                 let claude = await Credentials.readClaude() != nil
                 let gh = await Credentials.githubToken() != nil
                 print("Claude Code login on this Mac: \(claude ? "found" : "missing")")
-                print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the Sprite will not work)")")
+                print("GitHub token on this Mac:      \(gh ? "found" : "missing (git push from the sandbox will not work)")")
                 return claude ? 0 : 2
             } catch {
                 print("error: \(error.localizedDescription)")
@@ -80,7 +104,7 @@ enum CLI {
             for s in targets {
                 do {
                     let h = try await engine.sendAway(s)
-                    print("\(h.id): \(s.title) is on the Sprite. \(h.note ?? "")")
+                    print("\(h.id): \(s.title) is in the sandbox. \(h.note ?? "")")
                 } catch {
                     print("error: \(error.localizedDescription)")
                     code = 1
@@ -98,7 +122,7 @@ enum CLI {
         case "down":
             let id = value("--id")
             let targets = engine.active.filter { id == nil || $0.id == id }
-            if targets.isEmpty { print("Nothing is on the Sprite."); return 0 }
+            if targets.isEmpty { print("Nothing is in the sandbox."); return 0 }
             var code: Int32 = 0
             for h in targets {
                 do {
@@ -164,20 +188,23 @@ enum CLI {
             let light = args.contains("--light")
             let customAngle = value("--angle").flatMap(Double.init)
             // For drawing a consistent story (the launch video): one session name throughout,
-            // how long ago it was sent, and an in-progress message such as "Handing over to the Sprite…".
+            // how long ago it was sent, and an in-progress message such as "Handing over to the sandbox…".
             let title = value("--title")
             let sentAgo = value("--sent").flatMap(Double.init) ?? 240
             let activity = value("--activity")
+            let provider = value("--provider")
             return await MainActor.run {
                 let app = AppState(startMonitoring: !demo)
                 // The menu itself, not the first-run setup pane (in memory only).
                 app.config.onboarded = true
+                if let p = provider { app.config.provider = p }
                 if demo {
                     app.config.spriteName = "unhinged-fly-m2"
                     app.config.org = "personal"
                     app.angle = customAngle ?? 87
                     app.spriteStatus = away ? .running : .warm
                     app.hasClaudeLogin = true
+                    app.hasBoatKey = true
                     app.keyApproved = true
                     app.sessions = [
                         LocalSession(pid: 101, sessionId: "s1", cwd: "\(Paths.home)/Dev/tty7", status: idle ? "idle" : "busy", name: title ?? "tty7-81"),
@@ -209,7 +236,9 @@ enum CLI {
                             Handover(
                                 id: "20261130-003000-7f01", sessionId: "h4", title: title ?? "api-refactor",
                                 cwd: "\(Paths.home)/Dev/api-server", repoRoot: "\(Paths.home)/Dev/api-server",
-                                transcriptDir: "d", treeAtSend: "t", sentAt: Date().addingTimeInterval(-sentAgo),
+                                transcriptDir: "d", treeAtSend: "t",
+                                provider: app.config.sandboxProvider.rawValue,
+                                sentAt: Date().addingTimeInterval(-sentAgo),
                                 state: .away, note: "Handed over in 4.2 s"
                             )
                         )
@@ -220,6 +249,7 @@ enum CLI {
                     app.angle = customAngle ?? LidAngleSensor().angle()
                     app.spriteStatus = .running
                     app.hasClaudeLogin = true
+                    app.hasBoatKey = true
                     app.keyApproved = true
                 }
                 let bg = light ? Color(white: 0.96) : Color(red: 0.13, green: 0.135, blue: 0.145)
@@ -267,6 +297,7 @@ enum CLI {
             let light = CommandLine.arguments.contains("--light")
             let byHand = CommandLine.arguments.contains("--by-hand")
             let state = value("--state") ?? "connecting"
+            let boat = value("--provider") == "boat"
             // In memory only: nothing here may save over the real config.
             return await MainActor.run {
                 let app = AppState(startMonitoring: false)
@@ -285,6 +316,12 @@ enum CLI {
                     if app.config.org.isEmpty { app.config.org = "your-org" }
                 }
                 app.angle = 112
+                if boat {
+                    app.config.provider = "boat"
+                    app.hasBoatKey = state != "fresh" && state != "connecting"
+                    app.deviceCode = nil
+                    if state == "connecting" { app.keyApproved = nil }
+                }
                 app.config.onboarded = false
                 let view = SetupPane(app: app, byHand: byHand, live: false)
                     .padding(14)
@@ -343,7 +380,7 @@ enum CLI {
                 """)
                 print(r.trimmed)
                 _ = await engine.remote.collectCredentials(handoverID: "check")
-                print("logins removed from the Sprite")
+                print("logins removed from the sandbox")
                 return r.stdout.contains("FAILED") ? 1 : 0
             } catch {
                 _ = await engine.remote.collectCredentials(handoverID: "check")

@@ -62,8 +62,14 @@ struct Config: Codable, Equatable {
     var warmCopyInterval: TimeInterval = 300
     /// "Terminal" or "iTerm".
     var terminalApp: String = "Terminal"
-    /// Whether the first-run setup window has been finished (or dismissed for good).
+    /// Whether first-run setup has been finished (or put off with "Finish later").
     var onboarded: Bool = false
+    /// Where the work goes: "sprites" or "boat".
+    var provider: String = "sprites"
+    /// boat.dev: the sandbox size ("small" or "default"), and how long it stays up while
+    /// you're away before it stops by itself. The free trial caps that at two hours.
+    var boatType: String = "small"
+    var awayHours: Double = 4
 
     init(org: String, spriteName: String) {
         self.org = org
@@ -88,13 +94,18 @@ struct Config: Codable, Equatable {
         take(.warmCopyInterval, \.warmCopyInterval)
         take(.terminalApp, \.terminalApp)
         take(.onboarded, \.onboarded)
+        take(.provider, \.provider)
+        take(.boatType, \.boatType)
+        take(.awayHours, \.awayHours)
         self = d
     }
 
     static func load() -> Config {
         Paths.ensure()
         if let data = FileManager.default.contents(atPath: Paths.config),
-           let c = try? JSONDecoder().decode(Config.self, from: data) {
+           var c = try? JSONDecoder().decode(Config.self, from: data) {
+            // For the command line and tests: try another provider without changing the file.
+            if let p = ProcessInfo.processInfo.environment["UNHINGED_PROVIDER"] { c.provider = p }
             return c
         }
         let c = Config(org: defaultOrg() ?? "", spriteName: defaultSpriteName())

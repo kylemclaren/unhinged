@@ -16,18 +16,30 @@ struct UnhingedApp: App {
 
 /// The menu bar icon. While work is away its spinner turns; at home it is a still image and
 /// nothing redraws.
+///
+/// The spinner steps on a plain loop, ten times a second. Not a TimelineView: a periodic
+/// schedule made in `body` restarts at every redraw, and in a menu bar label that redraws
+/// without pause and starves the main thread (the menu, the lid and the hand-over with it).
 struct MenuBarLabel: View {
     let state: MenuBarGlyph.State
+    @State private var phase = 0
 
     var body: some View {
-        if state == .away {
-            TimelineView(.periodic(from: .now, by: MenuBarGlyph.spinnerStep)) { context in
-                Image(nsImage: MenuBarGlyph.image(.away, phase: MenuBarGlyph.phase(at: context.date)))
+        Group {
+            if state == .away {
+                Image(nsImage: MenuBarGlyph.image(.away, phase: phase))
+                    .accessibilityLabel("Unhinged, work in the sandbox")
+            } else {
+                Image(nsImage: MenuBarGlyph.image(.home))
+                    .accessibilityLabel("Unhinged")
             }
-            .accessibilityLabel("Unhinged, work on the Sprite")
-        } else {
-            Image(nsImage: MenuBarGlyph.image(.home))
-                .accessibilityLabel("Unhinged")
+        }
+        .task(id: state) {
+            guard state == .away else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(MenuBarGlyph.spinnerStep))
+                phase = (phase + 1) % MenuBarGlyph.spinnerSteps
+            }
         }
     }
 }
@@ -37,6 +49,7 @@ struct MenuView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var showingSettings: Bool
     @State private var showingDetails: Bool
+    @State private var copiedSandboxName = false
     private let animateStage: Bool
 
     init(app: AppState, showingSettings: Bool = false, showingDetails: Bool = false, animateStage: Bool = true) {
@@ -90,6 +103,60 @@ struct MenuView: View {
 
     // MARK: - Top Bar
 
+    /// Which sandbox the work goes to: its mark and name. Click it to switch between the
+    /// sandboxes you've set up, or to set up another.
+    private var sandboxChip: some View {
+        let p = app.config.sandboxProvider
+        let workAway = !app.away.isEmpty || app.activity != nil
+        return Menu {
+            ForEach(app.configuredProviders) { option in
+                Button {
+                    app.setProvider(option)
+                } label: {
+                    if option == p {
+                        Label(option.name, systemImage: "checkmark")
+                    } else {
+                        Text(option.name)
+                    }
+                }
+                .disabled(workAway && option != p)
+            }
+            if workAway {
+                Text("Switch once your work is back")
+            }
+            Divider()
+            Button("Set up another sandbox…") {
+                withAnimation(.easeInOut(duration: 0.18)) { app.openSetup() }
+            }
+        } label: {
+            HStack(spacing: 4.5) {
+                SandboxMark(provider: p, height: p == .sprites ? 13.5 : 10.5)
+                Text(p.name)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .opacity(0.6)
+            }
+            .foregroundStyle(.primary.opacity(0.9))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3.5)
+            .background(
+                Capsule()
+                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06))
+                    .overlay(
+                        Capsule().strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.12), lineWidth: 0.5)
+                    )
+            )
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(workAway ? "Work is on \(p.name). Switch once it's back." : "Work goes to \(p.name) when the lid closes. Click to switch.")
+        .accessibilityLabel("Sandbox: \(p.name). Switch sandbox")
+    }
+
     private var topBar: some View {
         HStack(spacing: 8) {
             Text("Unhinged")
@@ -108,9 +175,11 @@ struct MenuView: View {
 
             Spacer()
 
+            sandboxChip
+
             if let angle = app.angle {
                 let triggered = angle < app.config.closeAngle
-                HStack(spacing: 4) {
+                HStack(spacing: 3.5) {
                     Image(systemName: "laptopcomputer")
                         .font(.system(size: 10))
                     Text("\(Int(angle.rounded()))°")
@@ -119,27 +188,26 @@ struct MenuView: View {
                         .contentTransition(.numericText())
                 }
                 .foregroundStyle(triggered ? Color.orange : Color.secondary)
-                .padding(.horizontal, 7.5)
+                .padding(.horizontal, triggered ? 7.5 : 2)
                 .padding(.vertical, 3)
                 .background(
                     Capsule().fill(
                         triggered
                             ? Color.orange.opacity(colorScheme == .dark ? 0.18 : 0.14)
-                            : Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06)
+                            : Color.clear
                     )
                 )
                 .help("Live MacBook lid angle. Hands over below \(Int(app.config.closeAngle))°.")
             } else {
-                HStack(spacing: 4) {
+                HStack(spacing: 3.5) {
                     Image(systemName: "moon.zzz.fill")
                         .font(.system(size: 9.5))
                     Text("At sleep")
                         .font(.system(size: 10.5, weight: .medium))
                 }
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 7.5)
+                .padding(.horizontal, 2)
                 .padding(.vertical, 3)
-                .background(Capsule().fill(Color.primary.opacity(0.07)))
                 .help("No lid angle sensor — hands over when this Mac sleeps.")
             }
         }
@@ -234,16 +302,34 @@ struct MenuView: View {
     }
 
     private var spriteStatusStrip: some View {
-        HStack(spacing: 7) {
+        let p = app.config.sandboxProvider
+        return HStack(spacing: 7) {
             StatusDot(
                 color: spriteColor,
                 glowing: app.spriteStatus == .running
             )
-            Text(app.config.spriteName)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.primary.opacity(0.9))
-                .lineLimit(1)
-                .truncationMode(.middle)
+            SandboxMark(provider: p, height: p == .sprites ? 12.5 : 10)
+                .foregroundStyle(.secondary)
+            Button {
+                copyToPasteboard(app.sandboxName)
+                copiedSandboxName = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copiedSandboxName = false }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(app.sandboxName)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.primary.opacity(0.9))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if copiedSandboxName {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.green)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .help("Click to copy sandbox name")
             Spacer()
             Text(spriteStateLabel)
                 .font(.system(size: 10.5, weight: .medium))
@@ -280,7 +366,7 @@ struct MenuView: View {
 
     private var awaySection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "On the Sprite", count: app.away.count) {
+            SectionHeader(title: "In the sandbox", count: app.away.count) {
                 if app.away.count > 1 {
                     MiniActionButton(
                         title: "Bring all",
@@ -472,7 +558,7 @@ private struct StageCard: View {
     private var mode: StageMode {
         if app.deviceCode != nil { return .needsAuth }
         // Anything required still missing: point at the setup window, not a dead end.
-        if app.config.org.isEmpty || app.keyApproved == false || app.hasClaudeLogin == false { return .needsSetup }
+        if !app.accountReady || app.keyApproved == false || app.hasClaudeLogin == false { return .needsSetup }
         if app.activity != nil { return .transferring }
         if !app.away.isEmpty {
             return .inCloud(finished: app.spriteStatus != .running)
@@ -487,6 +573,13 @@ private struct StageCard: View {
         return .standby
     }
 
+    private var stageProvider: SandboxProvider {
+        if let raw = app.away.first?.provider, let p = SandboxProvider(rawValue: raw) {
+            return p
+        }
+        return app.config.sandboxProvider
+    }
+
     private var headline: String {
         switch mode {
         case .needsAuth:
@@ -496,10 +589,10 @@ private struct StageCard: View {
         case .transferring:
             return app.activity ?? "Working…"
         case .inCloud(let finished):
-            return finished ? "Finished in the cloud" : "Working in the cloud"
+            return finished ? "Finished on \(stageProvider.name)" : "Working on \(stageProvider.name)"
         case .armed(let triggered, let warming):
             if triggered { return "Handing off…" }
-            if warming { return "Waking the Sprite…" }
+            if warming { return "Waking the sandbox…" }
             return "Ready for liftoff"
         case .paused:
             return "Hand-over paused"
@@ -515,7 +608,7 @@ private struct StageCard: View {
                 ? "Enter this code at sprites.dev/auth/device"
                 : "One-time approval to link your cloud Sprite"
         case .needsSetup:
-            return "\(app.setupRequiredCount) of 4 steps done before you can close the lid"
+            return "\(app.setupRequiredCount) of \(app.setupRequiredTotal) steps done before you can close the lid"
         case .transferring:
             return "Syncing workspace and conversation"
         case .inCloud(let finished):
@@ -524,7 +617,7 @@ private struct StageCard: View {
                     ? "\(first.title) is ready to come back"
                     : "\(first.title) · sent \(relativeTime(since: first.sentAt))"
             }
-            return "\(app.away.count) sessions on your Sprite"
+            return "\(app.away.count) sessions on \(stageProvider.name)"
         case .armed:
             let busy = app.eligibleBusySessions
             if busy.count == 1, let first = busy.first {
@@ -544,11 +637,19 @@ private struct StageCard: View {
         let dark = colorScheme == .dark
         switch mode {
         case .inCloud:
-            return [Color.blue.opacity(dark ? 0.16 : 0.10), Color.cyan.opacity(dark ? 0.06 : 0.03), Color.primary.opacity(dark ? 0.03 : 0.02)]
+            return [
+                stageProvider.accent.opacity(dark ? 0.19 : 0.11),
+                stageProvider.accent.opacity(dark ? 0.06 : 0.03),
+                Color.primary.opacity(dark ? 0.03 : 0.02)
+            ]
         case .armed(let triggered, _):
-            return [Color.orange.opacity(triggered ? (dark ? 0.22 : 0.14) : (dark ? 0.13 : 0.08)), Color.blue.opacity(dark ? 0.05 : 0.02), Color.primary.opacity(dark ? 0.03 : 0.02)]
+            return [
+                Color.orange.opacity(triggered ? (dark ? 0.22 : 0.14) : (dark ? 0.13 : 0.08)),
+                stageProvider.accent.opacity(dark ? 0.06 : 0.025),
+                Color.primary.opacity(dark ? 0.03 : 0.02)
+            ]
         case .transferring:
-            return [Color.accentColor.opacity(dark ? 0.16 : 0.10), Color.primary.opacity(dark ? 0.03 : 0.02)]
+            return [stageProvider.accent.opacity(dark ? 0.18 : 0.11), Color.primary.opacity(dark ? 0.03 : 0.02)]
         default:
             return [Color.primary.opacity(dark ? 0.07 : 0.045), Color.primary.opacity(dark ? 0.03 : 0.02)]
         }
@@ -557,7 +658,7 @@ private struct StageCard: View {
     private var stageBorderColor: Color {
         switch mode {
         case .inCloud:
-            return Color.accentColor.opacity(0.28)
+            return stageProvider.accent.opacity(0.32)
         case .armed(let triggered, _):
             return triggered ? Color.orange.opacity(0.42) : Color.primary.opacity(colorScheme == .dark ? 0.11 : 0.09)
         default:
@@ -583,6 +684,7 @@ private struct StageCard: View {
                         angle: app.angle ?? 100,
                         closeAngle: app.config.closeAngle,
                         mode: mode,
+                        provider: stageProvider,
                         phase: phase
                     )
                     .frame(height: 106)
@@ -592,6 +694,7 @@ private struct StageCard: View {
                     angle: app.angle ?? 100,
                     closeAngle: app.config.closeAngle,
                     mode: mode,
+                    provider: stageProvider,
                     phase: 0.56
                 )
                 .frame(height: 106)
@@ -738,7 +841,9 @@ private struct StageCard: View {
 
         case .armed:
             StagePillButton(
-                title: app.eligibleBusySessions.count == 1 ? "Send now" : "Send all now",
+                title: app.eligibleBusySessions.count == 1
+                    ? "Send to \(stageProvider.name)"
+                    : "Send all to \(stageProvider.name)",
                 systemImage: "arrow.up.circle.fill",
                 gradient: [Color.orange, Color(red: 0.96, green: 0.44, blue: 0.14)]
             ) {
@@ -792,6 +897,7 @@ private struct BigHingeStage: View {
     let angle: Double
     let closeAngle: Double
     let mode: StageMode
+    let provider: SandboxProvider
     let phase: Double
     @Environment(\.colorScheme) private var colorScheme
 
@@ -814,158 +920,188 @@ private struct BigHingeStage: View {
         mode == .transferring
     }
 
+    private var isEngaged: Bool {
+        isCloudActive || isArmed || isTransferring
+    }
+
     var body: some View {
-        Canvas { ctx, size in
-            let clamped = min(max(angle, 0), 135)
-            let trigger = min(max(closeAngle, 5), 110)
+        GeometryReader { geo in
+            let badgeCenter = CGPoint(x: geo.size.width * 0.74, y: 28)
 
-            let pivot = CGPoint(x: size.width * 0.42, y: size.height - 14)
-            let baseLen: CGFloat = 58
-            let lidLen: CGFloat = 54
-            let arcR: CGFloat = 44
+            ZStack {
+                Canvas { ctx, size in
+                    let clamped = min(max(angle, 0), 135)
+                    let trigger = min(max(closeAngle, 5), 110)
 
-            func pt(_ deg: Double, _ r: CGFloat) -> CGPoint {
-                let rad = deg * .pi / 180
-                return CGPoint(
-                    x: pivot.x + r * CGFloat(cos(rad)),
-                    y: pivot.y - r * CGFloat(sin(rad))
-                )
+                    let pivot = CGPoint(x: size.width * 0.40, y: size.height - 14)
+                    let baseLen: CGFloat = 58
+                    let lidLen: CGFloat = 54
+                    let arcR: CGFloat = 44
+
+                    func pt(_ deg: Double, _ r: CGFloat) -> CGPoint {
+                        let rad = deg * .pi / 180
+                        return CGPoint(
+                            x: pivot.x + r * CGFloat(cos(rad)),
+                            y: pivot.y - r * CGFloat(sin(rad))
+                        )
+                    }
+
+                    let lidTip = pt(clamped, lidLen)
+
+                    // 1. Provider destination ambient halo
+                    let glowColor: Color = isEngaged ? provider.accent : Color.primary
+                    let pulse = isCloudActive
+                        ? (0.30 + 0.11 * sin(phase * .pi * 2))
+                        : (isArmed || isTransferring ? 0.22 : 0.06)
+                    let glowRect = CGRect(x: badgeCenter.x - 42, y: badgeCenter.y - 34, width: 84, height: 68)
+                    ctx.fill(
+                        Path(ellipseIn: glowRect),
+                        with: .radialGradient(
+                            Gradient(colors: [glowColor.opacity(pulse), glowColor.opacity(pulse * 0.25), .clear]),
+                            center: badgeCenter,
+                            startRadius: 6,
+                            endRadius: 42
+                        )
+                    )
+
+                    // 2. Flight path & traveling spark aimed at the provider destination badge
+                    let startPt = clamped < 45
+                        ? CGPoint(x: lidTip.x + 2, y: lidTip.y - 8)
+                        : CGPoint(x: lidTip.x + 8, y: max(lidTip.y + 4, 18))
+                    let endPt = CGPoint(x: badgeCenter.x - 22, y: badgeCenter.y + 2)
+                    let ctrlPt = clamped < 45
+                        ? CGPoint(x: min(startPt.x, endPt.x) - 8, y: (startPt.y + endPt.y) * 0.5 - 10)
+                        : CGPoint(x: (startPt.x + endPt.x) * 0.5, y: min(startPt.y, endPt.y) - 18)
+
+                    if isEngaged {
+                        var flight = Path()
+                        flight.move(to: startPt)
+                        flight.addQuadCurve(to: endPt, control: ctrlPt)
+                        let pathColor: Color = isCloudActive ? provider.accent : .orange
+                        ctx.stroke(
+                            flight,
+                            with: .color(pathColor.opacity(isCloudActive ? 0.44 : 0.52)),
+                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4])
+                        )
+
+                        // Point on quadratic Bezier at t
+                        let t = CGFloat(phase)
+                        let inv = 1 - t
+                        let sx = inv * inv * startPt.x + 2 * inv * t * ctrlPt.x + t * t * endPt.x
+                        let sy = inv * inv * startPt.y + 2 * inv * t * ctrlPt.y + t * t * endPt.y
+                        let sparkFade = sin(Double(t) * .pi)
+                        let sparkColor: Color = isCloudActive ? provider.accent : Color.orange
+                        ctx.fill(
+                            Path(ellipseIn: CGRect(x: sx - 7, y: sy - 7, width: 14, height: 14)),
+                            with: .color(sparkColor.opacity(0.30 * sparkFade))
+                        )
+                        ctx.fill(
+                            Path(ellipseIn: CGRect(x: sx - 2.8, y: sy - 2.8, width: 5.6, height: 5.6)),
+                            with: .color(sparkColor.opacity(0.95 * max(0.35, sparkFade)))
+                        )
+                    }
+
+                    // 3. Trigger zone wedge (0° .. closeAngle)
+                    var wedge = Path()
+                    wedge.move(to: pivot)
+                    wedge.addArc(center: pivot, radius: arcR, startAngle: .degrees(0), endAngle: .degrees(-trigger), clockwise: true)
+                    wedge.closeSubpath()
+                    ctx.fill(
+                        wedge,
+                        with: .color(Color.orange.opacity(isTriggered ? 0.24 : (isArmed ? 0.14 : 0.08)))
+                    )
+
+                    // 4. Full sweep reference arc
+                    var fullArc = Path()
+                    fullArc.addArc(center: pivot, radius: arcR, startAngle: .degrees(0), endAngle: .degrees(-125), clockwise: true)
+                    ctx.stroke(fullArc, with: .color(.primary.opacity(0.11)), lineWidth: 1.1)
+
+                    // 5. Trigger arc highlight + tick
+                    var trigArc = Path()
+                    trigArc.addArc(center: pivot, radius: arcR, startAngle: .degrees(0), endAngle: .degrees(-trigger), clockwise: true)
+                    ctx.stroke(
+                        trigArc,
+                        with: .color(Color.orange.opacity(isTriggered ? 0.90 : (isArmed ? 0.65 : 0.35))),
+                        lineWidth: 1.8
+                    )
+
+                    var tick = Path()
+                    tick.move(to: pt(trigger, arcR - 3.5))
+                    tick.addLine(to: pt(trigger, arcR + 3.5))
+                    ctx.stroke(
+                        tick,
+                        with: .color(Color.orange.opacity(isTriggered || isArmed ? 0.95 : 0.45)),
+                        lineWidth: 1.4
+                    )
+
+                    // 6. Subtle shadow under laptop base
+                    ctx.fill(
+                        Path(ellipseIn: CGRect(x: pivot.x - 4, y: pivot.y + 3, width: baseLen + 8, height: 5)),
+                        with: .color(.black.opacity(colorScheme == .dark ? 0.32 : 0.10))
+                    )
+
+                    // 7. MacBook base
+                    var base = Path()
+                    base.move(to: pivot)
+                    base.addLine(to: CGPoint(x: pivot.x + baseLen, y: pivot.y))
+                    ctx.stroke(
+                        base,
+                        with: .color(.primary.opacity(0.50)),
+                        style: StrokeStyle(lineWidth: 4.2, lineCap: .round)
+                    )
+
+                    // 8. Live MacBook screen lid
+                    var lid = Path()
+                    lid.move(to: pivot)
+                    lid.addLine(to: lidTip)
+                    let lidColor: Color = isTriggered ? .orange : .primary.opacity(0.92)
+                    ctx.stroke(
+                        lid,
+                        with: .color(lidColor),
+                        style: StrokeStyle(lineWidth: 4.2, lineCap: .round)
+                    )
+
+                    // 9. Hinge pivot dot
+                    ctx.fill(
+                        Path(ellipseIn: CGRect(x: pivot.x - 3.2, y: pivot.y - 3.2, width: 6.4, height: 6.4)),
+                        with: .color(lidColor)
+                    )
+                }
+
+                // 10. Floating provider destination badge
+                destinationBadge
+                    .position(badgeCenter)
             }
-
-            let cloudCenter = CGPoint(x: size.width * 0.74, y: 26)
-            let lidTip = pt(clamped, lidLen)
-
-            // 1. Cloud ambient glow
-            let glowColor: Color = isCloudActive
-                ? Color.cyan
-                : (isArmed || isTransferring ? Color.cyan : Color.primary)
-            let pulse = isCloudActive ? (0.24 + 0.10 * sin(phase * .pi * 2)) : (isArmed ? 0.18 : 0.06)
-            let glowRect = CGRect(x: cloudCenter.x - 38, y: cloudCenter.y - 26, width: 76, height: 52)
-            ctx.fill(
-                Path(ellipseIn: glowRect),
-                with: .radialGradient(
-                    Gradient(colors: [glowColor.opacity(pulse), glowColor.opacity(pulse * 0.25), .clear]),
-                    center: cloudCenter,
-                    startRadius: 2,
-                    endRadius: 38
-                )
-            )
-
-            // 2. Cloud silhouette
-            var cloud = Path()
-            cloud.addRoundedRect(
-                in: CGRect(x: cloudCenter.x - 16, y: cloudCenter.y - 2, width: 32, height: 12),
-                cornerSize: CGSize(width: 6, height: 6)
-            )
-            cloud.addEllipse(in: CGRect(x: cloudCenter.x - 11, y: cloudCenter.y - 11, width: 16, height: 16))
-            cloud.addEllipse(in: CGRect(x: cloudCenter.x - 1, y: cloudCenter.y - 8, width: 13, height: 13))
-            let cloudFill: Color = {
-                if isCloudActive { return Color(red: 0.42, green: 0.78, blue: 1.0) }
-                if isArmed || isTransferring { return colorScheme == .dark ? Color.white.opacity(0.88) : Color.primary.opacity(0.75) }
-                return Color.primary.opacity(colorScheme == .dark ? 0.30 : 0.22)
-            }()
-            ctx.fill(cloud, with: .color(cloudFill))
-
-            // 3. Flight path & traveling spark when armed, transferring, or working in cloud
-            let startPt = CGPoint(x: lidTip.x + 8, y: max(lidTip.y + 4, 18))
-            let endPt = CGPoint(x: cloudCenter.x - 20, y: cloudCenter.y + 2)
-            let ctrlPt = CGPoint(x: (startPt.x + endPt.x) * 0.5, y: min(startPt.y, endPt.y) - 18)
-
-            if isArmed || isCloudActive || isTransferring {
-                var flight = Path()
-                flight.move(to: startPt)
-                flight.addQuadCurve(to: endPt, control: ctrlPt)
-                let pathColor: Color = isCloudActive ? .cyan : .orange
-                ctx.stroke(
-                    flight,
-                    with: .color(pathColor.opacity(isCloudActive ? 0.38 : 0.50)),
-                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4])
-                )
-
-                // Point on quadratic Bezier at t
-                let t = CGFloat(phase)
-                let inv = 1 - t
-                let sx = inv * inv * startPt.x + 2 * inv * t * ctrlPt.x + t * t * endPt.x
-                let sy = inv * inv * startPt.y + 2 * inv * t * ctrlPt.y + t * t * endPt.y
-                let sparkFade = sin(Double(t) * .pi)
-                let sparkColor: Color = isCloudActive ? Color.cyan : Color.orange
-                ctx.fill(
-                    Path(ellipseIn: CGRect(x: sx - 7, y: sy - 7, width: 14, height: 14)),
-                    with: .color(sparkColor.opacity(0.30 * sparkFade))
-                )
-                ctx.fill(
-                    Path(ellipseIn: CGRect(x: sx - 2.8, y: sy - 2.8, width: 5.6, height: 5.6)),
-                    with: .color(sparkColor.opacity(0.95 * max(0.35, sparkFade)))
-                )
-            }
-
-            // 4. Trigger zone wedge (0° .. closeAngle)
-            var wedge = Path()
-            wedge.move(to: pivot)
-            wedge.addArc(center: pivot, radius: arcR, startAngle: .degrees(0), endAngle: .degrees(-trigger), clockwise: true)
-            wedge.closeSubpath()
-            ctx.fill(
-                wedge,
-                with: .color(Color.orange.opacity(isTriggered ? 0.24 : (isArmed ? 0.14 : 0.08)))
-            )
-
-            // 5. Full sweep reference arc
-            var fullArc = Path()
-            fullArc.addArc(center: pivot, radius: arcR, startAngle: .degrees(0), endAngle: .degrees(-125), clockwise: true)
-            ctx.stroke(fullArc, with: .color(.primary.opacity(0.11)), lineWidth: 1.1)
-
-            // 6. Trigger arc highlight + tick
-            var trigArc = Path()
-            trigArc.addArc(center: pivot, radius: arcR, startAngle: .degrees(0), endAngle: .degrees(-trigger), clockwise: true)
-            ctx.stroke(
-                trigArc,
-                with: .color(Color.orange.opacity(isTriggered ? 0.90 : (isArmed ? 0.65 : 0.35))),
-                lineWidth: 1.8
-            )
-
-            var tick = Path()
-            tick.move(to: pt(trigger, arcR - 3.5))
-            tick.addLine(to: pt(trigger, arcR + 3.5))
-            ctx.stroke(
-                tick,
-                with: .color(Color.orange.opacity(isTriggered || isArmed ? 0.95 : 0.45)),
-                lineWidth: 1.4
-            )
-
-            // 7. Subtle shadow under laptop base
-            ctx.fill(
-                Path(ellipseIn: CGRect(x: pivot.x - 4, y: pivot.y + 3, width: baseLen + 8, height: 5)),
-                with: .color(.black.opacity(colorScheme == .dark ? 0.32 : 0.10))
-            )
-
-            // 8. MacBook base
-            var base = Path()
-            base.move(to: pivot)
-            base.addLine(to: CGPoint(x: pivot.x + baseLen, y: pivot.y))
-            ctx.stroke(
-                base,
-                with: .color(.primary.opacity(0.50)),
-                style: StrokeStyle(lineWidth: 4.2, lineCap: .round)
-            )
-
-            // 9. Live MacBook screen lid
-            var lid = Path()
-            lid.move(to: pivot)
-            lid.addLine(to: lidTip)
-            let lidColor: Color = isTriggered ? .orange : .primary.opacity(0.92)
-            ctx.stroke(
-                lid,
-                with: .color(lidColor),
-                style: StrokeStyle(lineWidth: 4.2, lineCap: .round)
-            )
-
-            // 10. Hinge pivot dot
-            ctx.fill(
-                Path(ellipseIn: CGRect(x: pivot.x - 3.2, y: pivot.y - 3.2, width: 6.4, height: 6.4)),
-                with: .color(lidColor)
-            )
         }
         .animation(.interactiveSpring(response: 0.25, dampingFraction: 0.8), value: angle)
+    }
+
+    private var destinationBadge: some View {
+        let rimOpacity: Double = isCloudActive ? 0.72 : (isEngaged ? 0.50 : 0.20)
+        return ZStack {
+            if provider == .sprites {
+                Circle()
+                    .fill(provider.badgeFill.opacity(isEngaged ? 0.22 : 0.10))
+                    .frame(width: 34, height: 34)
+                SandboxMark(provider: .sprites, height: 28)
+                    .opacity(isEngaged ? 1.0 : 0.58)
+            } else {
+                Circle()
+                    .fill(isEngaged ? provider.badgeFill : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08))
+                    .frame(width: 34, height: 34)
+                SandboxMark(provider: .boat, height: 12.5)
+                    .foregroundStyle(isEngaged ? Color.white : Color.primary.opacity(0.45))
+            }
+        }
+        .overlay(
+            Circle()
+                .strokeBorder(
+                    (isEngaged ? provider.accent : Color.primary).opacity(rimOpacity),
+                    lineWidth: isCloudActive ? 1.25 : 0.9
+                )
+        )
+        .shadow(color: isEngaged ? provider.accent.opacity(0.28) : .clear, radius: 7, y: 2)
+        .accessibilityLabel("Destination: \(provider.name)")
     }
 }
 
@@ -1262,7 +1398,7 @@ private struct SessionRow: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help("Hand over \(session.title) to the Sprite now")
+                .help("Hand over \(session.title) to the sandbox now")
                 .opacity(showSend ? 1 : 0)
                 .allowsHitTesting(showSend)
             }
@@ -1433,7 +1569,7 @@ private struct ParsedHandoverNote {
             return ParsedHandoverNote(summary: String(note[..<range.lowerBound]), shortBranch: shortBranch)
         }
         if note.hasPrefix("You edited the project meanwhile") {
-            return ParsedHandoverNote(summary: "Local edits kept · Sprite work on branch", shortBranch: shortBranch)
+            return ParsedHandoverNote(summary: "Local edits kept · Sandbox work on branch", shortBranch: shortBranch)
         }
         if note.hasPrefix("Claude's changes are on branch") {
             return ParsedHandoverNote(summary: "Patch conflict · saved on branch", shortBranch: shortBranch)
@@ -1452,6 +1588,7 @@ private struct SettingsPane: View {
     @ObservedObject var app: AppState
     let onBack: () -> Void
     @State private var refreshing = false
+    @State private var copiedSandbox = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -1590,6 +1727,8 @@ private struct SettingsPane: View {
                 }
             }
 
+            sandboxCard
+
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeader(title: "Environment", count: nil) { EmptyView() }
                 CardContainer {
@@ -1617,47 +1756,11 @@ private struct SettingsPane: View {
 
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(app.config.spriteName)
-                                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                Text(app.config.org.isEmpty ? "No org yet" : "org: \(app.config.org)")
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button {
-                                refreshing = true
-                                Task {
-                                    await app.checkSprite()
-                                    refreshing = false
-                                }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    if refreshing {
-                                        ProgressView().controlSize(.mini)
-                                    } else {
-                                        Image(systemName: "arrow.clockwise")
-                                            .font(.system(size: 10))
-                                    }
-                                    Text("Check")
-                                        .font(.system(size: 11, weight: .medium))
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(refreshing)
-                        }
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 8)
-
-                        CardSeparator()
-
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 1) {
                                 Text("Setup")
                                     .font(.system(size: 12))
-                                Text("\(app.setupRequiredCount) of 4 required steps done")
+                                Text(app.setupRequiredDone
+                                     ? "All steps done"
+                                     : "\(app.setupRequiredCount) of \(app.setupRequiredTotal) required steps done")
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(.secondary)
                             }
@@ -1677,6 +1780,144 @@ private struct SettingsPane: View {
                 }
             }
         }
+    }
+
+    private var sandboxCard: some View {
+        let p = app.config.sandboxProvider
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "\(p.name) Sandbox", count: nil) { EmptyView() }
+            CardContainer {
+                VStack(spacing: 0) {
+                    HStack(spacing: 9) {
+                        ZStack {
+                            Circle()
+                                .fill(p == .sprites ? p.badgeFill.opacity(0.22) : p.badgeFill)
+                                .frame(width: 26, height: 26)
+                            if p == .sprites {
+                                SandboxMark(provider: .sprites, height: 22)
+                            } else {
+                                SandboxMark(provider: .boat, height: 10)
+                                    .foregroundStyle(.white)
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Button {
+                                copyToPasteboard(app.sandboxName)
+                                copiedSandbox = true
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copiedSandbox = false }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(app.sandboxName)
+                                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Image(systemName: copiedSandbox ? "checkmark" : "doc.on.doc")
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(copiedSandbox ? Color.green : Color.secondary.opacity(0.65))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .help("Click to copy sandbox name")
+
+                            Text(p == .boat
+                                 ? "\(app.config.boatType == "small" ? "Small" : "Default") VM · auto-stops"
+                                 : (app.config.org.isEmpty ? "Sprites · no org yet" : "Sprites · org: \(app.config.org)"))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer(minLength: 4)
+
+                        Button {
+                            refreshing = true
+                            Task {
+                                await app.checkSprite()
+                                refreshing = false
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if refreshing {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(.system(size: 10))
+                                }
+                                Text("Check")
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(refreshing)
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8.5)
+
+                    if p == .boat {
+                        CardSeparator()
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Away window")
+                                    .font(.system(size: 12))
+                                Spacer()
+                                Picker("", selection: Binding(
+                                    get: { nearestAwayHours(app.config.awayHours) },
+                                    set: { v in app.updateConfig { $0.awayHours = v } }
+                                )) {
+                                    Text("1h").tag(1.0)
+                                    Text("2h").tag(2.0)
+                                    Text("4h").tag(4.0)
+                                    Text("8h").tag(8.0)
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .frame(width: 152)
+                                .controlSize(.small)
+                            }
+                            Text("Auto-stops after this window (trial caps at 2h). Drops to 10m once back.")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 8.5)
+
+                        CardSeparator()
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Sandbox size")
+                                    .font(.system(size: 12))
+                                Text("Used when creating a new sandbox")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { app.config.boatType == "small" ? "small" : "default" },
+                                set: { v in app.updateConfig { $0.boatType = v } }
+                            )) {
+                                Text("Small").tag("small")
+                                Text("Default").tag("default")
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 128)
+                            .controlSize(.small)
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 8.5)
+                    }
+                }
+            }
+        }
+    }
+
+    private func nearestAwayHours(_ hours: Double) -> Double {
+        let choices = [1.0, 2.0, 4.0, 8.0]
+        return choices.min(by: { abs($0 - hours) < abs($1 - hours) }) ?? 4.0
     }
 }
 

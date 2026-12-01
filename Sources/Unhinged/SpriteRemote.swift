@@ -4,7 +4,7 @@ import SystemConfiguration
 /// Talks to the Sprite over SSH: `ORG@sprites.dev` for the control plane, and
 /// `NAME--CLUSTER--ORG@sprites.dev` for the inside of the Sprite. One shared SSH
 /// connection (ControlMaster) keeps each hand-over to a few round trips.
-struct SpriteRemote {
+struct SpriteRemote: SandboxRemote {
     let config: Config
 
     var guest: String { "\(config.spriteName)--\(config.cluster)--\(config.org)@sprites.dev" }
@@ -21,17 +21,9 @@ struct SpriteRemote {
         ]
     }
 
-    /// Only Unhinged's own key, never the SSH agent.
-    var keyOptions: [String] {
-        ["-i", Paths.sshKey, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none"]
-    }
-
-    /// For rsync -e and GIT_SSH_COMMAND. None of the options contain spaces.
-    var sshCommandLine: String { (["/usr/bin/ssh"] + sshOptions).joined(separator: " ") }
-
     /// Runs a shell command inside the Sprite. Connecting wakes it. Commands that read stdin
     /// must read an exact byte count (`head -c N`): stdin's end does not always reach the Sprite.
-    func run(_ command: String, stdin: Data? = nil, timeout: TimeInterval = 90) async -> ShellResult {
+    func run(_ command: String, stdin: Data?, timeout: TimeInterval) async -> ShellResult {
         await Shell.run("/usr/bin/ssh", sshOptions + ["-T", guest, command], stdin: stdin, timeout: timeout)
     }
 
@@ -40,18 +32,19 @@ struct SpriteRemote {
         await Shell.run("/usr/bin/ssh", sshOptions + ["-T", controlPlane, command], timeout: 60)
     }
 
-    func rsync(_ arguments: [String], cwd: String? = nil) async -> ShellResult {
+    func rsync(_ arguments: [String], cwd: String?) async -> ShellResult {
         await Shell.run("/usr/bin/rsync", ["-az", "-e", sshCommandLine] + arguments, cwd: cwd)
     }
 
-    /// `ssh://…/path/.git`: the Sprite's SSH git endpoint uses a path ending in .git as-is.
-    func gitURL(repoRoot: String) -> String { "ssh://\(guest)\(repoRoot)/.git" }
-
     // MARK: - Sprite lifecycle
 
-    enum Status: String { case running, warm, cold, missing, unknown }
+    typealias Status = SandboxStatus
 
-    func status() async -> Status {
+    /// Sprites sleep by themselves, and SSH wakes them: nothing to do either way.
+    func leaving() async {}
+    func returned() async {}
+
+    func status() async -> SandboxStatus {
         let r = await control("sprite get \(config.spriteName)")
         if r.stdout.contains("not found") || r.stderr.contains("not found") { return .missing }
         guard r.ok, let data = r.stdout.data(using: .utf8),
@@ -117,20 +110,5 @@ struct SpriteRemote {
         } else if s == .unknown {
             throw LidError("Could not reach the Sprites control plane as \(controlPlane). Is your SSH key registered?")
         }
-    }
-
-    /// Installs the runner script and makes the project path exist with the same absolute path
-    /// as on the Mac, because Claude Code finds a conversation by its working directory.
-    func prepare(repoRoot: String, transcriptDir: String) async throws {
-        let cmd = [
-            "set -e",
-            "sudo -n mkdir -p \(Shell.q(repoRoot))",
-            "sudo -n chown sprite:sprite \(Shell.q(repoRoot))",
-            "mkdir -p ~/.unhinged/h ~/.claude/projects/\(Shell.q(transcriptDir))",
-            "head -c \(Runner.script.utf8.count) > ~/.unhinged/runner.sh",
-            "chmod +x ~/.unhinged/runner.sh",
-        ].joined(separator: " && ")
-        let r = await run(cmd, stdin: Data(Runner.script.utf8))
-        if !r.ok { throw LidError("Could not prepare the Sprite: \(r.errorLine)") }
     }
 }

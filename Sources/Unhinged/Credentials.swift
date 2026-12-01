@@ -90,7 +90,7 @@ enum Credentials {
     }
 }
 
-extension SpriteRemote {
+extension SandboxRemote {
     /// Writes Claude's login and the GitHub setup on the Sprite. The token goes to a 0600 file
     /// the runner reads and deletes as it starts. Everything travels over stdin, never argv.
     func installCredentials(_ c: ShippedCredentials, handoverID: String) async throws {
@@ -121,7 +121,7 @@ extension SpriteRemote {
         payload.append(c.claude)
         let r = await run(cmd, stdin: payload)
         guard r.ok, r.trimmed.hasSuffix("ok") else {
-            throw LidError("Could not put your logins on the Sprite: \(r.errorLine)")
+            throw LidError("Could not put your logins in the sandbox: \(r.errorLine)")
         }
     }
 
