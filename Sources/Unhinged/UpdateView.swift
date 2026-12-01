@@ -62,6 +62,7 @@ struct UpdateWindowView: View {
         .frame(width: 392)
         .fixedSize(horizontal: false, vertical: true)
         .background(surfaceBackground)
+        .ignoresSafeArea(.container, edges: .top)
     }
 
     private var surfaceBackground: some View {
@@ -483,7 +484,7 @@ private struct UpdateInstrumentStage: View {
                 }
                 Spacer()
             }
-            .padding(.top, 12)
+            .padding(.top, 10)
             .padding(.trailing, 14)
 
             // Subtle bottom seam

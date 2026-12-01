@@ -511,10 +511,13 @@ private final class UpdateWindowController: NSObject, NSWindowDelegate {
             // sizingOptions = .preferredContentSize on NSHostingController triggers a re-entrant
             // _postWindowNeedsUpdateConstraints crash on macOS 26 when TimelineView/phase updates fire.
             hosting.sizingOptions = []
+            // Draw edge-to-edge into the transparent titlebar so the top instrument chamber
+            // fills the rounded window corners cleanly behind the close button.
+            hosting.safeAreaRegions = []
             hosting.translatesAutoresizingMaskIntoConstraints = true
             hosting.autoresizingMask = [.width, .height]
 
-            let initialSize = measuredSize(for: hosting)
+            let initialSize = measuredSize()
             let created = NSWindow(
                 contentRect: NSRect(origin: .zero, size: initialSize),
                 styleMask: [.titled, .closable, .fullSizeContentView],
@@ -525,8 +528,6 @@ private final class UpdateWindowController: NSObject, NSWindowDelegate {
             created.titleVisibility = .hidden
             created.isMovableByWindowBackground = true
             created.isReleasedWhenClosed = false
-            created.backgroundColor = .clear
-            created.isOpaque = false
             created.standardWindowButton(.miniaturizeButton)?.isHidden = true
             created.standardWindowButton(.zoomButton)?.isHidden = true
             created.level = .floating
@@ -553,8 +554,11 @@ private final class UpdateWindowController: NSObject, NSWindowDelegate {
         window?.orderOut(nil)
     }
 
-    private func measuredSize(for hosting: NSHostingView<UpdateWindowView>) -> NSSize {
-        let fit = hosting.fittingSize
+    /// Measures the exact SwiftUI height using a detached hosting view so the live window's
+    /// `NSHostingView` can keep `sizingOptions = []` without ever hitting AppKit constraint loops.
+    private func measuredSize() -> NSSize {
+        let probe = NSHostingView(rootView: UpdateWindowView(updater: controller, animate: false))
+        let fit = probe.fittingSize
         return NSSize(width: 392, height: max(220, ceil(fit.height)))
     }
 
@@ -564,8 +568,8 @@ private final class UpdateWindowController: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.resizeScheduled = false
-            guard let win = self.window, let hosting = self.hostingView, win.isVisible else { return }
-            let target = self.measuredSize(for: hosting)
+            guard let win = self.window, win.isVisible else { return }
+            let target = self.measuredSize()
             let currentContent = win.contentRect(forFrameRect: win.frame)
             guard abs(currentContent.height - target.height) > 0.5 || abs(currentContent.width - target.width) > 0.5 else {
                 return
