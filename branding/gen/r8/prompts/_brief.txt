@@ -1,0 +1,9 @@
+Design a macOS disk-image (DMG) volume icon for an app called Unhinged.
+
+Shape and pose: exactly like the standard macOS external-drive icon in the first reference image: an UPRIGHT, portrait slab seen straight on, taller than wide, softly rounded corners, with a slim separate band along the bottom edge and one small indicator light at the right end of that band. Keep that silhouette and those proportions.
+
+Style and palette: match the second reference image (the Unhinged app icon): warm ivory paper (#f2e4c7), dark brown-black ink (#2e2016), fine engraved hatching for shading like a vintage patent illustration, subtle paper grain. The single accent colour is a warm orange (#d77757), used only for the small indicator light.
+
+On the face of the drive, centred slightly above the middle: the Unhinged angle mark from the second reference (an L-shaped corner with a quarter-circle arc inside it), drawn in thick dark ink, as if stamped or debossed into the surface.
+
+Finish: a polished, premium icon, crisp at small sizes, with a gentle soft shadow beneath. Centred on a plain pure white background with generous margin. No text, no letters, no other symbols, no arrow, no extra objects.

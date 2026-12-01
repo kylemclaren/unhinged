@@ -37,8 +37,6 @@ cp Resources/DMGBackground.tiff "$STAGE/.background/background.tiff"
 if [ -d "/Volumes/$VOLUME" ]; then hdiutil detach "/Volumes/$VOLUME" -quiet -force || true; fi
 hdiutil create -quiet -srcfolder "$STAGE" -volname "$VOLUME" -fs HFS+ -format UDRW -ov "$WORK/rw.dmg"
 MOUNT="$(hdiutil attach "$WORK/rw.dmg" -readwrite -noverify -noautoopen | awk -F'\t' '/\/Volumes\//{print $NF}' | tail -1)"
-# Not done: a custom icon for the volume itself. Copying .VolumeIcon.icns in (before or
-# after mounting) did not survive into the image on macOS 26, so the disk shows the stock icon.
 
 # On a CI runner Finder may not answer; the image still works, just without the layout.
 osascript <<APPLESCRIPT || echo "warning: couldn't lay out the window; the disk image keeps Finder's default view" >&2
@@ -64,6 +62,21 @@ tell application "Finder"
   end tell
 end tell
 APPLESCRIPT
+
+# The disk's own icon (branding/dmg/volume-icon): the file alone isn't enough, the volume
+# also needs its "has a custom icon" flag, set here on the writable image before it's
+# compressed. It goes in after Finder has laid out the window: Finder rewrites the volume's
+# root folder info when it saves the layout, which clears the flag. SetFile comes with the
+# Xcode command line tools.
+if [ -f Resources/VolumeIcon.icns ] && command -v SetFile >/dev/null 2>&1; then
+  # Cosmetic: a failure here must not fail the build.
+  { cp Resources/VolumeIcon.icns "$MOUNT/.VolumeIcon.icns" &&
+    SetFile -c icnC "$MOUNT/.VolumeIcon.icns" &&
+    SetFile -a V "$MOUNT/.VolumeIcon.icns" &&
+    SetFile -a C "$MOUNT"; } || echo "warning: couldn't set the disk icon; the image keeps the stock one" >&2
+else
+  echo "warning: no custom disk icon (Resources/VolumeIcon.icns or SetFile missing)" >&2
+fi
 
 sync
 hdiutil detach "$MOUNT" -quiet
