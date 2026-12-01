@@ -69,10 +69,11 @@ APPLESCRIPT
 # root folder info when it saves the layout, which clears the flag. SetFile comes with the
 # Xcode command line tools.
 if [ -f Resources/VolumeIcon.icns ] && command -v SetFile >/dev/null 2>&1; then
-  cp Resources/VolumeIcon.icns "$MOUNT/.VolumeIcon.icns"
-  SetFile -c icnC "$MOUNT/.VolumeIcon.icns"
-  SetFile -a V "$MOUNT/.VolumeIcon.icns"
-  SetFile -a C "$MOUNT"
+  # Cosmetic: a failure here must not fail the build.
+  { cp Resources/VolumeIcon.icns "$MOUNT/.VolumeIcon.icns" &&
+    SetFile -c icnC "$MOUNT/.VolumeIcon.icns" &&
+    SetFile -a V "$MOUNT/.VolumeIcon.icns" &&
+    SetFile -a C "$MOUNT"; } || echo "warning: couldn't set the disk icon; the image keeps the stock one" >&2
 else
   echo "warning: no custom disk icon (Resources/VolumeIcon.icns or SetFile missing)" >&2
 fi
