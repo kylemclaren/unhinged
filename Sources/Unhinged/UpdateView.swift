@@ -60,6 +60,7 @@ struct UpdateWindowView: View {
                 .padding(.vertical, 12)
         }
         .frame(width: 392)
+        .fixedSize(horizontal: false, vertical: true)
         .background(surfaceBackground)
     }
 
@@ -528,44 +529,46 @@ private struct UpdateInstrumentStage: View {
         }
     }
 
+    private static let stageWidth: CGFloat = 392
+    private static let stageHeight: CGFloat = 158
+
     /// Left-to-right kinetic version bridge: current hinge → parabolic spark arc → illuminated target version dial.
     private func transitionBridge(targetVersion: String, cycle: Double) -> some View {
-        GeometryReader { geo in
-            let dialCenter = CGPoint(x: geo.size.width * 0.72, y: geo.size.height * 0.52)
-            let hingePivot = CGPoint(x: geo.size.width * 0.22, y: geo.size.height * 0.66)
+        let dialCenter = CGPoint(x: Self.stageWidth * 0.72, y: Self.stageHeight * 0.52)
+        let hingePivot = CGPoint(x: Self.stageWidth * 0.22, y: Self.stageHeight * 0.66)
 
-            let bridgeProgress: Double = {
-                switch phase {
-                case .downloading(_, let r, let e):
-                    return e > 0 ? min(1, Double(r) / Double(e)) : 0.25
-                case .extracting, .readyToInstall, .installing:
-                    return 1.0
-                default:
-                    return 0.0
-                }
-            }()
+        let bridgeProgress: Double = {
+            switch phase {
+            case .downloading(_, let r, let e):
+                return e > 0 ? min(1, Double(r) / Double(e)) : 0.25
+            case .extracting, .readyToInstall, .installing:
+                return 1.0
+            default:
+                return 0.0
+            }
+        }()
 
-            let dialProgress: Double = {
-                switch phase {
-                case .downloading(_, let r, let e):
-                    return e > 0 ? min(1, Double(r) / Double(e)) : 0.25
-                case .extracting(_, let p):
-                    return max(0.08, p)
-                case .readyToInstall, .installing:
-                    return 1.0
-                default:
-                    return 0.0
-                }
-            }()
+        let dialProgress: Double = {
+            switch phase {
+            case .downloading(_, let r, let e):
+                return e > 0 ? min(1, Double(r) / Double(e)) : 0.25
+            case .extracting(_, let p):
+                return max(0.08, p)
+            case .readyToInstall, .installing:
+                return 1.0
+            default:
+                return 0.0
+            }
+        }()
 
-            let isDownloadingOrMore: Bool = {
-                switch phase {
-                case .downloading, .extracting, .readyToInstall, .installing: return true
-                default: return false
-                }
-            }()
+        let isDownloadingOrMore: Bool = {
+            switch phase {
+            case .downloading, .extracting, .readyToInstall, .installing: return true
+            default: return false
+            }
+        }()
 
-            ZStack {
+        return ZStack {
                 Canvas { ctx, size in
                     let baseLen: CGFloat = 52
                     let lidLen: CGFloat = 48
@@ -689,11 +692,11 @@ private struct UpdateInstrumentStage: View {
                     .foregroundStyle(.secondary)
                     .position(x: hingePivot.x + 26, y: hingePivot.y + 22)
 
-                // Target version precision dial on the right
-                targetDial(version: targetVersion, progress: dialProgress, cycle: cycle)
-                    .position(dialCenter)
-            }
+            // Target version precision dial on the right
+            targetDial(version: targetVersion, progress: dialProgress, cycle: cycle)
+                .position(dialCenter)
         }
+        .frame(width: Self.stageWidth, height: Self.stageHeight)
     }
 
     private func targetDial(version: String, progress: Double, cycle: Double) -> some View {
@@ -771,10 +774,9 @@ private struct UpdateInstrumentStage: View {
             return false
         }()
 
-        return GeometryReader { geo in
-            let pivot = CGPoint(x: geo.size.width * 0.42, y: geo.size.height * 0.72)
+        let pivot = CGPoint(x: Self.stageWidth * 0.42, y: Self.stageHeight * 0.72)
 
-            ZStack {
+        return ZStack {
                 Canvas { ctx, size in
                     let baseLen: CGFloat = 56
                     let lidLen: CGFloat = 52
@@ -860,8 +862,8 @@ private struct UpdateInstrumentStage: View {
                     }
                     .position(x: pivot.x + 36, y: pivot.y - 34)
                 }
-            }
         }
+        .frame(width: Self.stageWidth, height: Self.stageHeight)
     }
 }
 

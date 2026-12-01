@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import Sparkle
 import SwiftUI
@@ -492,6 +493,9 @@ extension UpdateController: SPUUpdaterDelegate {
 private final class UpdateWindowController: NSObject, NSWindowDelegate {
     private unowned let controller: UpdateController
     private var window: NSWindow?
+    private var hostingView: NSHostingView<UpdateWindowView>?
+    private var phaseSub: AnyCancellable?
+    private var resizeScheduled = false
 
     init(controller: UpdateController) {
         self.controller = controller
@@ -502,10 +506,21 @@ private final class UpdateWindowController: NSObject, NSWindowDelegate {
         if let existing = window {
             win = existing
         } else {
-            let hosting = NSHostingController(rootView: UpdateWindowView(updater: controller))
-            hosting.sizingOptions = .preferredContentSize
-            let created = NSWindow(contentViewController: hosting)
-            created.styleMask = [.titled, .closable, .fullSizeContentView]
+            let hosting = NSHostingView(rootView: UpdateWindowView(updater: controller))
+            // Keep AppKit's display-cycle constraint pass out of SwiftUI's layout graph:
+            // sizingOptions = .preferredContentSize on NSHostingController triggers a re-entrant
+            // _postWindowNeedsUpdateConstraints crash on macOS 26 when TimelineView/phase updates fire.
+            hosting.sizingOptions = []
+            hosting.translatesAutoresizingMaskIntoConstraints = true
+            hosting.autoresizingMask = [.width, .height]
+
+            let initialSize = measuredSize(for: hosting)
+            let created = NSWindow(
+                contentRect: NSRect(origin: .zero, size: initialSize),
+                styleMask: [.titled, .closable, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
             created.titlebarAppearsTransparent = true
             created.titleVisibility = .hidden
             created.isMovableByWindowBackground = true
@@ -516,16 +531,51 @@ private final class UpdateWindowController: NSObject, NSWindowDelegate {
             created.standardWindowButton(.zoomButton)?.isHidden = true
             created.level = .floating
             created.delegate = self
+            hosting.frame = NSRect(origin: .zero, size: initialSize)
+            created.contentView = hosting
             created.center()
+
+            self.hostingView = hosting
             self.window = created
+            self.phaseSub = controller.$phase
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.scheduleResize()
+                }
             win = created
         }
         NSApplication.shared.activate(ignoringOtherApps: true)
         win.makeKeyAndOrderFront(nil)
+        scheduleResize()
     }
 
     func close() {
         window?.orderOut(nil)
+    }
+
+    private func measuredSize(for hosting: NSHostingView<UpdateWindowView>) -> NSSize {
+        let fit = hosting.fittingSize
+        return NSSize(width: 392, height: max(220, ceil(fit.height)))
+    }
+
+    private func scheduleResize() {
+        guard !resizeScheduled else { return }
+        resizeScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.resizeScheduled = false
+            guard let win = self.window, let hosting = self.hostingView, win.isVisible else { return }
+            let target = self.measuredSize(for: hosting)
+            let currentContent = win.contentRect(forFrameRect: win.frame)
+            guard abs(currentContent.height - target.height) > 0.5 || abs(currentContent.width - target.width) > 0.5 else {
+                return
+            }
+            // Pin the top edge so the window expands/contracts smoothly downward.
+            var nextFrame = win.frameRect(forContentRect: NSRect(origin: .zero, size: target))
+            nextFrame.origin.x = win.frame.origin.x
+            nextFrame.origin.y = win.frame.maxY - nextFrame.height
+            win.setFrame(nextFrame, display: true, animate: true)
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
