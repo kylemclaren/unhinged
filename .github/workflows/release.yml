@@ -29,8 +29,13 @@ jobs:
       NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
       NOTARY_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
       NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      # Sparkle EdDSA signing keys (run ./scripts/sparkle-keygen.sh once to generate).
+      SPARKLE_PUBLIC_ED_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+      SPARKLE_PRIVATE_ED_KEY: ${{ secrets.SPARKLE_PRIVATE_ED_KEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -66,27 +71,59 @@ jobs:
           fi
           echo "SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
 
-      - name: Build the app and the disk image
+      - name: Build the app, archive and disk image
         env:
           BUILD_NUMBER: ${{ github.run_number }}
           UNIVERSAL: '1'
         run: |
           ./scripts/bundle.sh
+          mkdir -p dist
+          ZIP_PATH="dist/Unhinged-$VERSION.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/Unhinged.app "$ZIP_PATH"
           OUT="dist/Unhinged-$VERSION.dmg" ./scripts/dmg.sh
+          echo "ZIP_PATH=$ZIP_PATH" >> "$GITHUB_ENV"
           echo "DMG_PATH=dist/Unhinged-$VERSION.dmg" >> "$GITHUB_ENV"
 
       - name: Notarise and staple
         if: env.SIGNING_IDENTITY != '' && env.NOTARY_APPLE_ID != '' && env.NOTARY_PASSWORD != ''
         run: |
+          # Notarise the app archive first, staple build/Unhinged.app, then rebuild the Sparkle
+          # ZIP and DMG so both carry a stapled app.
+          xcrun notarytool submit "$ZIP_PATH" \
+            --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_PASSWORD" --team-id "$NOTARY_TEAM_ID" \
+            --wait --timeout 30m
+          xcrun stapler staple build/Unhinged.app
+          rm -f "$ZIP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent build/Unhinged.app "$ZIP_PATH"
+          OUT="$DMG_PATH" ./scripts/dmg.sh
           ./scripts/notarize.sh "$DMG_PATH"
           echo "NOTARIZED=1" >> "$GITHUB_ENV"
+
+      - name: Sign Sparkle archive and generate appcast
+        if: env.SPARKLE_PRIVATE_ED_KEY != '' && env.SPARKLE_PUBLIC_ED_KEY != ''
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          SPARKLE_TOOLS_VERSION: '2.10.1'
+        run: |
+          TOOLS_DIR="$RUNNER_TEMP/sparkle-tools"
+          mkdir -p "$TOOLS_DIR"
+          curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_TOOLS_VERSION}/Sparkle-${SPARKLE_TOOLS_VERSION}.tar.xz" \
+            | tar -xJ -C "$TOOLS_DIR" ./bin/sign_update
+          KEY_FILE="$RUNNER_TEMP/sparkle_ed.key"
+          printf '%s' "$SPARKLE_PRIVATE_ED_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          SIG="$("$TOOLS_DIR/bin/sign_update" --ed-key-file "$KEY_FILE" -p "$ZIP_PATH")"
+          rm -f "$KEY_FILE"
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Unhinged-${VERSION}.zip"
+          ED_SIGNATURE="$SIG" DOWNLOAD_URL="$DOWNLOAD_URL" OUT="dist/appcast.xml" ./scripts/appcast.sh
+          cat dist/appcast.xml
 
       - name: Checksum
         run: |
           cd dist
-          shasum -a 256 *.dmg > SHA256SUMS.txt
+          shasum -a 256 *.dmg *.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          echo "SHA256=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_ENV"
+          echo "SHA256=$(grep '\.dmg$' SHA256SUMS.txt | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: Release notes
         run: |
@@ -112,10 +149,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v$VERSION"
+          ASSETS=(dist/*.dmg dist/*.zip dist/SHA256SUMS.txt)
+          [ -f dist/appcast.xml ] && ASSETS+=(dist/appcast.xml)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.dmg dist/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" dist/*.dmg dist/SHA256SUMS.txt \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Unhinged $VERSION" --notes-file dist/NOTES.md --verify-tag
           fi
 

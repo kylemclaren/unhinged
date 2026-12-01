@@ -43,7 +43,7 @@ The menu bar's sandbox chip shows which one is in use; click it to switch betwee
 brew install --cask kylemclaren/tap/unhinged
 ```
 
-Or download `Unhinged-<version>.dmg` from the [latest release](https://github.com/kylemclaren/unhinged/releases/latest) and drag Unhinged to Applications. Each release lists its SHA-256.
+Or download `Unhinged-<version>.dmg` from the [latest release](https://github.com/kylemclaren/unhinged/releases/latest) and drag Unhinged to Applications. Each release lists its SHA-256, and signed releases check for updates automatically via Sparkle (Settings → Updates).
 
 Releases aren't notarised yet, so macOS refuses to open the app at first. After installing, clear the quarantine flag:
 

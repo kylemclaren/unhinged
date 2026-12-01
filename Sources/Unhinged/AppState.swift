@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import UserNotifications
 
@@ -8,7 +9,11 @@ final class AppState: ObservableObject {
     @Published var angle: Double?
     @Published var sessions: [LocalSession] = []
     @Published var handovers: [Handover] = []
-    @Published var activity: String?
+    @Published var activity: String? {
+        didSet {
+            if activity == nil { updater.notifyHandoverIdle() }
+        }
+    }
     @Published var spriteStatus: SpriteRemote.Status = .unknown
     /// Whether this Mac has a Claude Code login to send along.
     @Published var hasClaudeLogin: Bool?
@@ -37,8 +42,10 @@ final class AppState: ObservableObject {
     @Published var showingSetup = false
 
     let sensor = LidAngleSensor()
+    let updater: UpdateController
     private let sleepWatcher = SleepWatcher()
     private(set) var engine: HandoverEngine
+    private var updaterSub: AnyCancellable?
     private var timer: Timer?
     private var ticks = 0
     private var lidIsDown = false
@@ -67,8 +74,13 @@ final class AppState: ObservableObject {
     init(startMonitoring: Bool = true) {
         let c = Config.load()
         config = c
+        updater = UpdateController(startUpdater: startMonitoring)
         engine = HandoverEngine(config: c)
         handovers = engine.handovers
+        updater.isHandoverInFlight = { [weak self] in self?.activity != nil }
+        updaterSub = updater.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
         if startMonitoring { start() }
     }
 

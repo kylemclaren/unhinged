@@ -245,6 +245,20 @@ enum CLI {
                     }
                     app.handovers = hList
                     app.activity = activity
+                    if CommandLine.arguments.contains("--update") {
+                        app.updater.availableBadge = UpdateController.UpdateInfo(
+                            version: "0.2.0",
+                            build: "18",
+                            currentVersion: app.updater.currentVersion,
+                            releaseDate: Date(),
+                            releaseNotesHTML: nil,
+                            releaseNotesPlain: nil,
+                            contentLength: 11_800_000,
+                            infoURL: nil,
+                            isInformationOnly: false,
+                            isCritical: false
+                        )
+                    }
                 } else {
                     app.angle = customAngle ?? LidAngleSensor().angle()
                     app.spriteStatus = .running
@@ -341,6 +355,94 @@ enum CLI {
                 guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w * 2, pixelsHigh: h * 2,
                                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                                  colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return 1 }
+                rep.size = size
+                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }
+                FileManager.default.createFile(atPath: out, contents: png)
+                print("wrote \(out)")
+                return 0
+            }
+
+        case "render-update":
+            // Custom Sparkle updater window, drawn offscreen to a PNG:
+            //   Unhinged render-update OUT.png [--state checking|available|downloading|extracting|ready|waiting|upToDate|error] [--light]
+            guard let out = CommandLine.arguments.dropFirst(2).first(where: { !$0.hasPrefix("--") }) else {
+                print("usage: Unhinged render-update OUT.png [--state checking|available|downloading|extracting|ready|waiting|upToDate|error] [--light]"); return 64
+            }
+            let light = CommandLine.arguments.contains("--light")
+            let state = value("--state") ?? "available"
+            return await MainActor.run {
+                let controller = UpdateController(startUpdater: false)
+                let sample = UpdateController.UpdateInfo(
+                    version: "0.2.0",
+                    build: "18",
+                    currentVersion: "0.1.1",
+                    releaseDate: Date(),
+                    releaseNotesHTML: """
+                    <h3>What's new</h3>
+                    <ul>
+                      <li><strong>Sparkle auto-updates</strong> with EdDSA signature verification and a quiet menu bar update pill.</li>
+                      <li><strong>Hand-over safe relaunch</strong> — defers restarts automatically while a session transfer is in flight.</li>
+                      <li>First-class <code>boat.dev</code> away-window and sandbox-size controls in Settings.</li>
+                    </ul>
+                    """,
+                    releaseNotesPlain: nil,
+                    contentLength: 11_840_000,
+                    infoURL: URL(string: "https://github.com/kylemclaren/unhinged/releases/tag/v0.2.0"),
+                    isInformationOnly: false,
+                    isCritical: false
+                )
+                switch state {
+                case "checking":
+                    controller.phase = .checking
+                case "downloading":
+                    controller.phase = .downloading(sample, received: 6_867_200, expected: 11_840_000)
+                case "extracting":
+                    controller.phase = .extracting(sample, progress: 0.72)
+                case "ready":
+                    controller.phase = .readyToInstall(sample)
+                case "waiting":
+                    controller.phase = .installing(sample, waitingForHandover: true)
+                case "upToDate":
+                    controller.phase = .upToDate(checkedAt: Date())
+                case "error":
+                    controller.phase = .error(
+                        title: "Couldn't reach the update feed",
+                        detail: "The server at github.com did not respond. Check your network connection and try again."
+                    )
+                default:
+                    controller.phase = .available(sample, stage: .notDownloaded)
+                }
+
+                let view = UpdateWindowView(updater: controller, animate: false)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(light ? 0.12 : 0.14), lineWidth: 0.5)
+                    )
+                    .environment(\.colorScheme, light ? .light : .dark)
+                _ = NSApplication.shared
+                let hosting = NSHostingView(rootView: view)
+                hosting.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+                let size = hosting.fittingSize
+                hosting.frame = NSRect(origin: .zero, size: size)
+                let win = NSWindow(
+                    contentRect: NSRect(origin: .zero, size: size),
+                    styleMask: [.borderless],
+                    backing: .buffered,
+                    defer: false
+                )
+                win.appearance = hosting.appearance
+                win.isOpaque = false
+                win.backgroundColor = .clear
+                win.contentView = hosting
+                hosting.layoutSubtreeIfNeeded()
+                let w = Int(ceil(size.width)), h = Int(ceil(size.height))
+                guard let rep = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: w * 2, pixelsHigh: h * 2,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+                ) else { return 1 }
                 rep.size = size
                 hosting.cacheDisplay(in: hosting.bounds, to: rep)
                 guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }
