@@ -84,6 +84,12 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 11) {
             topBar
 
+            if let update = app.updater.availableBadge {
+                UpdateAvailableBanner(info: update) {
+                    app.updater.openAvailableUpdate()
+                }
+            }
+
             StageCard(app: app, animateStage: animateStage)
 
             if let err = app.lastError {
@@ -1779,7 +1785,67 @@ private struct SettingsPane: View {
                     }
                 }
             }
+
+            updatesCard
         }
+    }
+
+    private var updatesCard: some View {
+        let u = app.updater
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "Updates", count: nil) { EmptyView() }
+            CardContainer {
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 5) {
+                                Text("Version \(u.currentVersion)")
+                                    .font(.system(size: 12, weight: .medium))
+                                Text("(\(u.currentBuild))")
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(updateStatusLine(u))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(u.availableBadge != nil ? Color.orange : Color.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Button(u.availableBadge != nil ? "Update…" : "Check now") {
+                            u.availableBadge != nil ? u.openAvailableUpdate() : u.checkForUpdates()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+
+                    if u.isConfigured {
+                        CardSeparator()
+                        SettingsSwitchRow(
+                            title: "Check automatically",
+                            subtitle: nil,
+                            isOn: Binding(
+                                get: { u.automaticallyChecks },
+                                set: { u.automaticallyChecks = $0 }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func updateStatusLine(_ u: UpdateController) -> String {
+        if let available = u.availableBadge {
+            return "Unhinged \(available.version) is available"
+        }
+        if !u.isConfigured {
+            return u.configurationNote ?? "Automatic updates off in local build"
+        }
+        if let checked = u.lastChecked {
+            return "Checked \(relativeTime(since: checked))"
+        }
+        return "Automatic checks via Sparkle"
     }
 
     private var sandboxCard: some View {
