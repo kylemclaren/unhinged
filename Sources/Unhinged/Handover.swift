@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// One conversation that went to the Sprite.
@@ -22,6 +23,9 @@ struct Handover: Codable, Identifiable, Equatable {
     var claudeLoginHash: String?
     /// Which sandbox provider ("sprites" or "boat") this hand-over went to.
     var provider: String?
+    /// Set when the session came from the Claude desktop app: the app's id for it, to
+    /// reopen it there when the work is back.
+    var hostSessionId: String?
     var sentAt: Date
     var state: State
     var note: String?
@@ -163,7 +167,8 @@ final class HandoverEngine: @unchecked Sendable {
         }
         var h = Handover(id: Self.newID(), sessionId: s.sessionId, title: s.title, cwd: s.cwd,
                          repoRoot: root, transcriptDir: tdir, treeAtSend: tree,
-                         claudeLoginHash: creds.claudeHash, provider: config.provider, sentAt: Date(), state: .sending)
+                         claudeLoginHash: creds.claudeHash, provider: config.provider,
+                         hostSessionId: s.hostSessionId, sentAt: Date(), state: .sending)
         update(h)
 
         do {
@@ -200,7 +205,7 @@ final class HandoverEngine: @unchecked Sendable {
             head -c \(list.count) | sort > /tmp/lid-want.$$ && comm -23 /tmp/lid-have.$$ /tmp/lid-want.$$ | while IFS= read -r f; do rm -f -- "$f"; done; \
             rm -f /tmp/lid-have.$$ /tmp/lid-want.$$; \
             mkdir -p ~/.unhinged/h/\(h.id) && \
-            ( setsid nohup ~/.unhinged/runner.sh \(h.id) \(Shell.q(root)) \(Shell.q(s.cwd)) \(s.sessionId) \(Shell.q(config.permissionMode)) \
+            ( setsid nohup ~/.unhinged/runner.sh \(h.id) \(Shell.q(root)) \(Shell.q(s.cwd)) \(s.sessionId) \(Shell.q(config.permissionMode)) \(s.isDesktop ? "desktop" : "cli") \
               > ~/.unhinged/h/\(h.id)/runner.log 2>&1 < /dev/null & ) && echo started
             """
             // The runner goes into a subshell that exits at once, so nothing here keeps this
@@ -397,8 +402,14 @@ final class HandoverEngine: @unchecked Sendable {
 
     // MARK: - Resume on the Mac
 
-    /// Opens the conversation again in a terminal, with everything Claude did on the Sprite.
+    /// Opens the conversation again where it came from, a terminal or the Claude desktop app,
+    /// with everything Claude did in the sandbox.
     func resumeLocally(_ h: Handover) {
+        // A desktop session reopens in the Claude app, which resumes it from the transcript.
+        if let host = h.hostSessionId, let url = URL(string: "claude://claude.ai/epitaxy/\(host)") {
+            NSWorkspace.shared.open(url)
+            return
+        }
         let path = "\(Paths.root)/resume-\(h.id).command"
         let script = """
         #!/bin/zsh -l

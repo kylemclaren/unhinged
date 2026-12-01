@@ -11,7 +11,7 @@ enum Runner {
 #!/bin/bash
 # Unhinged runner v1: continue a Claude Code session on this Sprite.
 # usage: runner.sh ID ROOT CWD SESSION_ID PERMISSION_MODE
-ID="$1"; ROOT="$2"; CWD="$3"; SID="$4"; MODE="${5:-bypassPermissions}"
+ID="$1"; ROOT="$2"; CWD="$3"; SID="$4"; MODE="${5:-bypassPermissions}"; FROM="${6:-cli}"
 D="$HOME/.unhinged/h/$ID"
 mkdir -p "$D"
 echo $$ > "$D/pid"
@@ -63,6 +63,11 @@ G commit -q --allow-empty --no-verify -m "Unhinged: the work as it left the Mac"
 G rev-parse HEAD > "$D/base"
 
 PROMPT="Your Claude Code session just moved from the user's Mac to a cloud sandbox, because they closed their laptop. Carry on with the task you were working on, from exactly where you left off. The user is away, so do not stop to ask questions: make sensible choices and say what you chose. Unhinged has put this copy on branch unhinged/$ID, with one snapshot commit of the work as it left the Mac; that is expected and the user's own branches are untouched, so do not mention it or change git history unless the task asks. When the task is done, finish with a short summary of what you did while they were away."
+
+# A session from the Claude desktop app had tools that don't exist here.
+if [ "$FROM" = desktop ]; then
+  PROMPT="$PROMPT This session came from the Claude desktop app. Its app-only tools are not available here: the browser pane and previews, computer use, connectors, artifacts, other sessions and anything else named mcp__… that fails. Work with files, the shell and git, and note anything you had to leave for the user."
+fi
 
 cd "$CWD" || cd "$ROOT"
 echo running > "$D/state"

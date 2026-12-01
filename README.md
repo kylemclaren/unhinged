@@ -97,7 +97,7 @@ The same binary drives the engine from a terminal, which is how the round trip i
 ## Limits of this prototype
 
 - Projects must be git repositories.
-- Only Claude Code CLI sessions are handed over, not the desktop app or IDE sessions.
+- Claude Code sessions in a terminal and in the Claude desktop app are handed over, not IDE sessions. A desktop session comes back to the app; the turn that was interrupted shows "process exited with code 143" there, and the session carries on normally. In the sandbox it has no app-only tools (the browser pane, computer use, connectors).
 - Claude in the sandbox runs with `permissionMode: bypassPermissions` (set in the config). The sandbox is an isolated VM, but it can reach the network.
 - The sandbox runs Linux, so Mac-only builds (Xcode) can be edited there but not built.
 - Commits Claude makes in the sandbox are unsigned: a signing key in an SSH agent (such as 1Password) can't be reached while the Mac sleeps.
